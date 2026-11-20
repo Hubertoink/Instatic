@@ -2,7 +2,7 @@
  * Per-widget dashboard data hooks.
  *
  * Each hook owns ONE network round-trip against a per-domain endpoint
- * (`/admin/api/cms/dashboard/<domain>`). The 6 hooks fire in parallel
+ * (`/admin/api/cms/dashboard/<domain>`). The widget hooks fire in parallel
  * when the dashboard mounts, and each widget unblocks AS ITS DATA
  * ARRIVES — the dashboard fills in progressively instead of stalling
  * on the slowest endpoint (the audit-events-driven Activity feed).
@@ -20,10 +20,11 @@
  *                                  range queries)
  *   • `useRecentActivityStats()`— Activity widget (a 50-row audit-events
  *                                  scan + projections; slowest)
+ *   • `useDomainStats()`       — Domain widget (configured public origin)
  *
  * Validation: each response is validated at the JSON boundary against the
  * TypeBox schema below via the canonical `apiRequest` (`@core/http`).
- * On any failure — non-OK status, abort, or a payload that doesn't match —
+ * Domain exposes loading and error state. For other widgets, on failure
  * the hook keeps `null` (the widget keeps showing its skeleton, which is
  * better than throwing and blanking the dashboard). That swallow-on-failure
  * behaviour is `useAsyncResource`'s `swallowErrors` mode.
@@ -182,6 +183,10 @@ const DashboardActivityStatsSchema = looseObject({
 })
 type DashboardActivityStats = Static<typeof DashboardActivityStatsSchema>
 
+const DashboardDomainStatsSchema = looseObject({
+  publicOrigin: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+})
+
 // ---------------------------------------------------------------------------
 // Generic fetch hook factory
 // ---------------------------------------------------------------------------
@@ -262,4 +267,8 @@ export function usePublishLineupStats(): DashboardPublishLineupStats | null {
 /** Activity widget. The heaviest endpoint — a 50-row `audit_events` scan. */
 export function useRecentActivityStats(): DashboardActivityStats | null {
   return useDashboardEndpoint('activity', DashboardActivityStatsSchema)
+}
+
+export function useDomainStats() {
+  return useAsyncResource((signal) => fetchDashboardEndpoint('domain', DashboardDomainStatsSchema, signal), [])
 }
