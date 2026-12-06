@@ -25,7 +25,10 @@ import { GlobeSolidIcon } from 'pixel-art-icons/icons/globe-solid'
 import { Grid2x22SolidIcon } from 'pixel-art-icons/icons/grid-2x2-2-solid'
 import { ChevronRightIcon } from 'pixel-art-icons/icons/chevron-right'
 
+import { SettingsCogSolidIcon } from 'pixel-art-icons/icons/settings-cog-solid'
+
 const icons = {
+  settings: SettingsCogSolidIcon,
   home: DashboardSolidIcon,
   back: ArrowLeftIcon,
   next: ArrowRightIcon,
@@ -42,7 +45,20 @@ function Icon({ name, size = 16 }: { name: keyof typeof icons; size?: number }) 
   return <Glyph size={size} />
 }
 export function Shell() {
-  const [state, setState] = useState<Snapshot>({ sites: [], tabs: [], active: '', folder: '' })
+  const [state, setState] = useState<Snapshot>({
+    sites: [],
+    tabs: [],
+    active: '',
+    folder: '',
+    updatesOpen: false,
+    update: { installed: '', phase: 'idle' },
+    mac: false,
+  })
+  const updatesDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (state.updatesOpen) updatesDialog.current?.showModal()
+    else updatesDialog.current?.close()
+  }, [state.updatesOpen])
   const [mode, setMode] = useState<'local' | 'remote'>('local')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -99,7 +115,7 @@ export function Shell() {
   }
   return (
     <div className={css.app}>
-      <header className={css.bar}>
+      <header className={css.bar} data-mac={state.mac}>
         {tabButton('home', 'Meine Websites', () => void run('home'))}
         {tabButton('back', 'Zurück', () => void run('back'), !active?.back)}
         {tabButton('next', 'Vorwärts', () => void run('forward'), !active?.forward)}
@@ -116,6 +132,7 @@ export function Shell() {
           ))}
         </div>
         {tabButton('plus', 'Neue Website oder Verbindung', () => void setup('local'))}
+        {tabButton('settings', 'Einstellungen · Updates', () => void run('updates-open'))}
       </header>
       {!active && (
         <div className={css.layout}>
@@ -183,6 +200,58 @@ export function Shell() {
           </div>
         </div>
       )}
+      <dialog
+        ref={updatesDialog}
+        className={css.modal}
+        aria-labelledby="updates-title"
+        onCancel={(event) => {
+          event.preventDefault()
+          void run('updates-close')
+        }}
+      >
+        <div className={css.heading}>
+          <h2 id="updates-title">Workspace-Updates</h2>
+          {tabButton('close', 'Updates schließen', () => void run('updates-close'))}
+        </div>
+        <section className={css.updateBody}>
+          <p>
+            Installierte Version <strong>{state.update.installed}</strong>
+          </p>
+          <div role="status">
+            {
+              {
+                idle: '',
+                checking: 'Suche nach Updates …',
+                current: 'Du verwendest die aktuelle Version.',
+                available: 'Version ' + state.update.version + ' ist verfügbar.',
+                downloading: 'Update wird geladen … ' + state.update.percent + ' %',
+                ready: state.mac
+                  ? 'Download geprüft. Öffne das Disk-Image und ziehe die App in „Programme“.'
+                  : 'Download geprüft. Das Update ist bereit zur Installation.',
+                installing: 'Die Installation wird gestartet …',
+                error: state.update.message,
+              }[state.update.phase]
+            }
+          </div>
+        </section>
+        <footer>
+          {['idle', 'error', 'current'].includes(state.update.phase) && (
+            <Button variant="primary" onClick={() => void run('updates-check')}>
+              Nach Updates suchen
+            </Button>
+          )}
+          {state.update.phase === 'available' && (
+            <Button variant="primary" onClick={() => void run('updates-download')}>
+              Update herunterladen
+            </Button>
+          )}
+          {state.update.phase === 'ready' && (
+            <Button variant="primary" onClick={() => void run('updates-install')}>
+              {state.mac ? 'Disk-Image öffnen' : 'Update installieren'}
+            </Button>
+          )}
+        </footer>
+      </dialog>
       <dialog
         ref={modal}
         onCancel={(e) => {

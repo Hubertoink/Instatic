@@ -1,7 +1,7 @@
 {
   "name": "instatic-workspace",
   "productName": "Instatic Workspace",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Desktop-Arbeitsplatz für den Instatic-Fork",
   "author": "Instatic Workspace contributors",
   "private": true,
@@ -25,6 +25,7 @@
     "productName": "Instatic Workspace",
     "electronDist": "node_modules/electron/dist",
     "icon": "out/icon.png",
+    "artifactName": "Instatic-Workspace-${version}-${os}-${arch}.${ext}",
     "beforePack": "./installer/build.cjs",
     "directories": {
       "output": "release"
@@ -53,7 +54,9 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
+    "linux": { "target": ["AppImage"], "category": "Development" },
     "mac": {
+      "identity": "-",
       "target": [
         "dmg"
       ],

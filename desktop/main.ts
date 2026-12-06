@@ -7,6 +7,18 @@ import { Value } from '@sinclair/typebox/value'
 import { library, siteOrigin, type Site, type Tab, type Snapshot } from './model'
 import { LocalServers, makeSite } from './local'
 
+import { Updates } from './updates'
+
+const updates = new Updates(notify)
+let updatesOpen = false
+let returnToTab = ''
+function openUpdates() {
+  if (updatesOpen) return
+  returnToTab = active
+  updatesOpen = true
+  select('')
+}
+
 const barHeight = 34
 const output = join(app.getAppPath(), 'out')
 const shellPage = pathToFileURL(join(output, 'shell', 'index.html')).href
@@ -34,7 +46,15 @@ function snapshot(): Snapshot {
       forward: wc.navigationHistory.canGoForward(),
     }
   })
-  return { sites: store.sites, tabs: entries, active, folder: parentFolder }
+  return {
+    sites: store.sites,
+    tabs: entries,
+    active,
+    folder: parentFolder,
+    updatesOpen,
+    update: updates.state,
+    mac: process.platform === 'darwin',
+  }
 }
 function notify() {
   if (!win.isDestroyed()) win.webContents.send('workspace:state', snapshot())
@@ -47,7 +67,12 @@ function select(id: string) {
   if (tab) {
     win.contentView.addChildView(tab.view)
     const [width, height] = win.getContentSize()
-    tab.view.setBounds({ x: 0, y: barHeight, width, height: Math.max(1, height - barHeight) })
+    tab.view.setBounds({
+      x: 0,
+      y: barHeight,
+      width,
+      height: Math.max(1, height - barHeight),
+    })
     tab.view.webContents.focus()
   } else win.webContents.focus()
   notify()
@@ -71,6 +96,7 @@ async function tabFor(site: Site, origin: string, url: string) {
   const view = new WebContentsView({
     webPreferences: {
       session: siteSession(site),
+      preload: join(output, 'site-preload.cjs'),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -123,7 +149,9 @@ async function tabFor(site: Site, origin: string, url: string) {
   } catch (error) {
     if (!tabs.has(id) || (error instanceof Error && error.message.includes('ERR_ABORTED'))) return
     close(id)
-    throw Error('Website konnte nicht geladen werden: ' + origin, { cause: error })
+    throw Error('Website konnte nicht geladen werden: ' + origin, {
+      cause: error,
+    })
   }
 }
 function report(error: unknown) {
@@ -150,7 +178,12 @@ async function connect(raw: string) {
   })
   if (!status.ok || !Value.Check(Type.Object({ needsSetup: Type.Boolean() }), await status.json()))
     throw Error('An dieser Adresse antwortet kein Instatic-CMS.')
-  const site: Site = { id: randomUUID(), kind: 'remote', name: new URL(origin).host, origin }
+  const site: Site = {
+    id: randomUUID(),
+    kind: 'remote',
+    name: new URL(origin).host,
+    origin,
+  }
   store.add(site)
   await open(site)
 }
@@ -171,7 +204,11 @@ async function create(data: Record<string, string>) {
     }
     const response = await fetch(origin + '/admin/api/cms/setup', {
       ...settings,
-      body: JSON.stringify({ siteName: name, email: data.email, password: data.password }),
+      body: JSON.stringify({
+        siteName: name,
+        email: data.email,
+        password: data.password,
+      }),
     })
     if (!response.ok)
       throw Error('Die Website wurde angelegt. Bitte die Einrichtung beim Öffnen abschließen.')
@@ -199,7 +236,11 @@ async function start() {
     title: 'Instatic Workspace',
     backgroundColor: '#000000',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { height: barHeight, color: '#000000', symbolColor: '#ededed' },
+    titleBarOverlay: {
+      height: barHeight,
+      color: '#000000',
+      symbolColor: '#ededed',
+    },
     trafficLightPosition: { x: 14, y: 17 },
     webPreferences: {
       preload: join(output, 'preload.cjs'),
@@ -211,8 +252,19 @@ async function start() {
   win.on('resize', () => {
     if (active) {
       const [width, height] = win.getContentSize()
-      tabs.get(active)?.view.setBounds({ x: 0, y: barHeight, width, height: height - barHeight })
+      tabs.get(active)?.view.setBounds({
+        x: 0,
+        y: barHeight,
+        width,
+        height: height - barHeight,
+      })
     }
+  })
+  ipcMain.on('desktop:show-updates', (event) => {
+    const tab = tabs.get(active)
+    if (!tab || event.sender !== tab.view.webContents || event.senderFrame !== event.sender.mainFrame) return
+    const location = new URL(event.senderFrame.url)
+    if (location.origin === tab.origin && /^\/admin(?:\/|$)/.test(location.pathname)) openUpdates()
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -226,10 +278,28 @@ async function start() {
     if (!Value.Check(Type.Record(Type.String(), Type.String()), payload)) throw Error('Ungültige Eingabe.')
     const selected = tabs.get(active)?.view.webContents
     switch (action) {
+      case 'updates-open':
+        openUpdates()
+        break
+      case 'updates-close':
+        updatesOpen = false
+        select(returnToTab)
+        returnToTab = ''
+        break
+      case 'updates-check':
+      case 'updates-download':
+      case 'updates-install':
+        if (updatesOpen)
+          await updates.run(
+            action === 'updates-check' ? 'check' : action === 'updates-download' ? 'download' : 'install',
+          )
+        break
       case 'state':
         break
       case 'folder': {
-        const result = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] })
+        const result = await dialog.showOpenDialog(win, {
+          properties: ['openDirectory', 'createDirectory'],
+        })
         if (!result.canceled) parentFolder = result.filePaths[0]
         break
       }

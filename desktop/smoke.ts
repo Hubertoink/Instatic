@@ -37,6 +37,49 @@ let app = await launch()
 try {
   const page = await app.firstWindow()
   await expect(page.getByRole('heading', { name: 'Meine Websites' })).toBeVisible()
+  // Exercise the trusted update flow with a disposable package. Never launch its installer.
+  await app.evaluate(({ app }) => {
+    const originalFetch = globalThis.fetch
+    const platform = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux'
+    const ext = { win: 'exe', mac: 'dmg', linux: 'AppImage' }[platform]
+    const version = '999.0.0'
+    const name = 'Instatic-Workspace-' + version + '-' + platform + '-' + process.arch + '.' + ext
+    let checks = 0
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input)
+      if (url.startsWith('https://api.github.com/repos/Hubertoink/Instatic/releases?')) {
+        checks++
+        const assets = [
+          {
+            name,
+            size: 3,
+            digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+          },
+        ]
+        return Response.json([
+          {
+            tag_name: 'desktop-v' + (checks === 1 ? app.getVersion() : version),
+            draft: false,
+            prerelease: false,
+            assets,
+          },
+        ])
+      }
+      if (url.endsWith('/' + name)) return new Response(checks === 2 ? 'bad' : 'abc')
+      return originalFetch(input, init)
+    }) as typeof fetch
+  })
+  await page.getByRole('button', { name: 'Einstellungen · Updates' }).click()
+  const updateDialog = page.getByRole('dialog', { name: 'Workspace-Updates' })
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('aktuelle Version')
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await updateDialog.getByText('Update herunterladen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('Prüfsumme')
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await updateDialog.getByText('Update herunterladen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('Download geprüft')
+  await updateDialog.getByRole('button', { name: 'Updates schließen' }).click()
   const field = page.locator('canvas[aria-hidden="true"]')
   const pixels = () => field.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -45,17 +88,18 @@ try {
   // Idle animation changes brightness only. A pointer wave puts ink in an empty
   // column between grid cells, then releases every pixel back onto the lattice.
   await page.mouse.move(2, 2)
-  const inkColumns = () => field.evaluate((canvas: HTMLCanvasElement) => {
-    const { width, height } = canvas
-    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
-    const columns = new Array<boolean>(width).fill(false)
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (data[(y * width + x) * 4 + 3] > 4) columns[x] = true
+  const inkColumns = () =>
+    field.evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+      const columns = new Array<boolean>(width).fill(false)
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (data[(y * width + x) * 4 + 3] > 4) columns[x] = true
+        }
       }
-    }
-    return columns
-  })
+      return columns
+    })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -66,7 +110,10 @@ try {
   const restingColumns = await inkColumns()
   const boundsField = await field.boundingBox()
   if (!boundsField || !restingColumns.includes(false)) throw Error('Pixelraster fehlt.')
-  const target = { x: boundsField.x + boundsField.width / 2, y: boundsField.y + boundsField.height / 2 }
+  const target = {
+    x: boundsField.x + boundsField.width / 2,
+    y: boundsField.y + boundsField.height / 2,
+  }
   await page.mouse.move(target.x, target.y)
   await page.waitForTimeout(100)
   if ((await pixels()) !== stillFrame) throw Error('Hover muss reduzierte Bewegung respektieren.')
@@ -84,7 +131,10 @@ try {
     throw Error('Einrichtungsdialog muss im Fenster zentriert sein.')
   if (shots) await page.screenshot({ path: join(shots, 'desktop-setup.png') })
   await app.evaluate(({ dialog }, folder) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [folder],
+    })
   }, sites)
   await page.getByRole('button', { name: 'Ändern' }).click()
   await page.getByLabel('Website-Name').fill('Desktop-Test')
@@ -108,6 +158,55 @@ try {
       { id: site.id, origin },
     )
   await expect.poll(loggedIn).toBe(200)
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ webContents, session }, id) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find((w) => w.session === session.fromPartition('persist:site-' + id))
+        return wc?.executeJavaScript(`(() => {
+      const button = document.querySelector('[data-testid="toolbar-settings-btn"]')
+      if (!button) return false
+      button.click()
+      return true
+    })()`)
+      }, site.id),
+    )
+    .toBe(true)
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ webContents, session }, id) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find((w) => w.session === session.fromPartition('persist:site-' + id))
+        if (!wc) return false
+        const point = await wc.executeJavaScript(`(() => {
+      const button = document.querySelector('[data-workspace-updates]')
+      if (!button) return null
+      const r = button.getBoundingClientRect()
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+    })()`)
+        if (!point) return false
+        wc.focus()
+        wc.sendInputEvent({
+          type: 'mouseDown',
+          button: 'left',
+          clickCount: 1,
+          ...point,
+        })
+        wc.sendInputEvent({
+          type: 'mouseUp',
+          button: 'left',
+          clickCount: 1,
+          ...point,
+        })
+        return true
+      }, site.id),
+    )
+    .toBe(true)
+  await expect(updateDialog).toBeVisible()
+  await updateDialog.getByRole('button', { name: 'Updates schließen' }).click()
+  await expect.poll(async () => (await state()).active).not.toBe('')
   await page.getByRole('button', { name: 'Website in neuem Vorschau-Tab öffnen' }).click()
   await expect.poll(async () => (await state()).tabs.length).toBe(2)
   await page.getByRole('button', { name: 'Meine Websites', exact: true }).click()

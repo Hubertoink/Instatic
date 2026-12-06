@@ -25,6 +25,9 @@ body {
     padding-right: max(146px, calc(100vw - env(titlebar-area-width, 100vw)));
   }
 }
+.bar[data-mac='true'] {
+  padding-left: 84px;
+}
 .bar button,
 .tabs {
   -webkit-app-region: no-drag;
@@ -291,6 +294,9 @@ body {
 .switcher button[aria-pressed='true'] {
   background: var(--bg-surface-4);
   color: var(--text-bright);
+}
+.updateBody {
+  padding: 8px 16px 18px;
 }
 .modal fieldset {
   border: 0;

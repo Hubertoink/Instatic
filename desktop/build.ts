@@ -7,7 +7,7 @@ import sharp from 'sharp'
 const root = import.meta.dir
 await mkdir(join(root, 'out'), { recursive: true })
 await sharp(join(root, '../public/favicon.svg')).resize(512, 512).png().toFile(join(root, 'out/icon.png'))
-for (const entry of ['main', 'preload']) {
+for (const entry of ['main', 'preload', 'site-preload']) {
   const result = await Bun.build({
     entrypoints: [join(root, entry + '.ts')],
     outdir: join(root, 'out'),

@@ -4,9 +4,16 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-const shared = { id: Type.String({ pattern: '^[a-f0-9-]{36}$' }), name: Type.String({ minLength: 1 }) }
+const shared = {
+  id: Type.String({ pattern: '^[a-f0-9-]{36}$' }),
+  name: Type.String({ minLength: 1 }),
+}
 const SiteSchema = Type.Union([
-  Type.Object({ ...shared, kind: Type.Literal('remote'), origin: Type.String() }),
+  Type.Object({
+    ...shared,
+    kind: Type.Literal('remote'),
+    origin: Type.String(),
+  }),
   Type.Object({
     ...shared,
     kind: Type.Literal('local'),
@@ -16,8 +23,23 @@ const SiteSchema = Type.Union([
 ])
 export type Site = Static<typeof SiteSchema>
 export type LocalSite = Extract<Site, { kind: 'local' }>
-export type Tab = { id: string; siteId: string; title: string; url: string; back: boolean; forward: boolean }
-export type Snapshot = { sites: Site[]; tabs: Tab[]; active: string; folder: string }
+export type Tab = {
+  id: string
+  siteId: string
+  title: string
+  url: string
+  back: boolean
+  forward: boolean
+}
+export type Snapshot = {
+  sites: Site[]
+  tabs: Tab[]
+  active: string
+  folder: string
+  updatesOpen: boolean
+  update: import('./updates').UpdateState
+  mac: boolean
+}
 export type Action =
   | 'state'
   | 'folder'
@@ -31,6 +53,11 @@ export type Action =
   | 'back'
   | 'forward'
   | 'reload'
+  | 'updates-open'
+  | 'updates-close'
+  | 'updates-check'
+  | 'updates-download'
+  | 'updates-install'
 export type DesktopApi = {
   run(action: Action, data?: Record<string, string>): Promise<Snapshot>
   listen(listener: (state: Snapshot) => void): () => void
@@ -66,7 +93,9 @@ export function library(directory: string) {
     sites,
     add(site: Site) {
       const temp = file + '.' + randomUUID() + '.tmp'
-      writeFileSync(temp, JSON.stringify([...sites, site], null, 2), { mode: 0o600 })
+      writeFileSync(temp, JSON.stringify([...sites, site], null, 2), {
+        mode: 0o600,
+      })
       renameSync(temp, file)
       sites.push(site)
     },
