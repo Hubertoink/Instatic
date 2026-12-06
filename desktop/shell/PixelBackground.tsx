@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 
 /** CSS pixels for sizes, 0–1 for intensities. Speeds are time multipliers. */
 const pixelDefaults = {
-  pixelSize: 4,
+  pixelSize: 5,
   gap: 5,
   density: 0.72,
   pixelColor: '#a7b3b0',
@@ -14,7 +14,7 @@ const pixelDefaults = {
   waveStrength: 0.84,
   waveSpeed: 0.55,
   mouseReaction: true,
-  rippleRadius: 110,
+  rippleRadius: 145,
   rippleStrength: 0.55,
   maxParticles: 8500,
   mobileDensityMultiplier: 0.48,
@@ -40,9 +40,7 @@ type Pointer = {
   y: number
   active: boolean
   glow: number
-  originX: number
-  originY: number
-  age: number
+  ripples: { x: number; y: number; age: number }[]
 }
 
 /** Sample disjoint grid intervals. Setup and drawing both stay bounded by maxParticles,
@@ -91,7 +89,6 @@ function paint(ctx: CanvasRenderingContext2D, dots: Dot[], p: PixelSettings, tim
   const speed = time * Math.max(0, p.waveSpeed) * 0.55
   const radius = Math.max(1, p.rippleRadius)
   const size = Math.max(0.5, p.pixelSize)
-  const ring = pointer.age / 1.4
   for (const dot of dots) {
     const crest = (1 + Math.cos(dot.ridge - speed)) * 0.5
     const wave = crest * crest * crest * crest
@@ -99,24 +96,32 @@ function paint(ctx: CanvasRenderingContext2D, dots: Dot[], p: PixelSettings, tim
     const twinkle = 1 - unit(p.twinkleIntensity) * (1 - pulse * pulse)
     let alpha = dot.weight * (0.32 + unit(p.waveStrength) * (wave * 0.88 - 0.26)) * twinkle
     let light = 0
+    let offsetX = 0
+    let offsetY = 0
     if (p.mouseReaction && pointer.glow > 0.001) {
       const dx = (dot.x - pointer.x) / radius,
         dy = (dot.y - pointer.y) / radius
       light = unit(1 - dx * dx - dy * dy) ** 2 * pointer.glow * 0.75
     }
-    if (p.mouseReaction && ring < 1 && p.rippleStrength > 0) {
-      const dx = (dot.x - pointer.originX) / radius,
-        dy = (dot.y - pointer.originY) / radius
-      if (Math.abs(dx) < 1.2 && Math.abs(dy) < 1.2) {
-        const band = unit(1 - Math.abs(Math.sqrt(dx * dx + dy * dy) - ring) * 8)
-        light += band * (1 - ring) * Math.min(1, ring * 12) * unit(p.rippleStrength)
-      }
+    for (const ripple of pointer.ripples) {
+      const dx = dot.x + size / 2 - ripple.x
+      const dy = dot.y + size / 2 - ripple.y
+      if (Math.abs(dx) > radius + 30 || Math.abs(dy) > radius + 30) continue
+      const distance = Math.hypot(dx, dy)
+      const progress = ripple.age / 1.1
+      const phase = (distance - progress * radius) / 30
+      if (distance < 1 || Math.abs(phase) >= 1) continue
+      const envelope = (1 - phase * phase) ** 2 * (1 - progress) * Math.min(1, ripple.age * 14)
+      const shift = Math.sin(phase * Math.PI) * envelope * p.rippleStrength * 34
+      offsetX += (dx / distance) * shift
+      offsetY += (dy / distance) * shift
+      light += envelope * p.rippleStrength * 0.6
     }
     alpha = unit(alpha + light)
     if (alpha < 0.004) continue
     ctx.fillStyle = dot.ink < 0.23 ? p.accentColor : p.pixelColor
     ctx.globalAlpha = alpha
-    ctx.fillRect(dot.x, dot.y, size, size)
+    ctx.fillRect(dot.x + Math.round(offsetX), dot.y + Math.round(offsetY), size, size)
   }
   ctx.globalAlpha = 1
 }
@@ -132,7 +137,7 @@ export function PixelBackground({ className }: { className: string }) {
     if (!canvas || !ctx) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const narrow = window.matchMedia('(max-width: 640px)')
-    const pointer: Pointer = { x: 0, y: 0, active: false, glow: 0, originX: 0, originY: 0, age: 2 }
+    const pointer: Pointer = { x: 0, y: 0, active: false, glow: 0, ripples: [] }
     let width = 0,
       height = 0,
       pending = 0,
@@ -150,12 +155,13 @@ export function PixelBackground({ className }: { className: string }) {
       if (!reduced.matches) elapsed += dt * Math.max(0, p.animationSpeed)
       pointer.glow +=
         ((pointer.active ? 1 : 0) - pointer.glow) * (reduced.matches ? 1 : 1 - Math.exp(-dt * 15))
-      pointer.age += dt
+      for (const ripple of pointer.ripples) ripple.age += dt
+      while (pointer.ripples.length && pointer.ripples[0].age >= 1.1) pointer.ripples.shift()
       ctx!.clearRect(0, 0, width, height)
       paint(ctx!, dots, p, elapsed, pointer)
       if (
         !reduced.matches &&
-        (p.animationSpeed > 0 || pointer.age < 1.4 || Math.abs(pointer.glow - Number(pointer.active)) > 0.001)
+        (p.animationSpeed > 0 || pointer.ripples.length || Math.abs(pointer.glow - Number(pointer.active)) > 0.001)
       )
         schedule()
     }
@@ -175,7 +181,11 @@ export function PixelBackground({ className }: { className: string }) {
       if (pending) cancelAnimationFrame(pending)
       pending = 0
       last = 0
-      if (reduced.matches) pointer.age = 2
+      if (reduced.matches || document.hidden || !visible) {
+        pointer.ripples.length = 0
+        pointer.active = false
+        pointer.glow = 0
+      }
       schedule()
     }
     function leave() {
@@ -192,14 +202,9 @@ export function PixelBackground({ className }: { className: string }) {
         return
       }
       // A new ring begins on entry or after a deliberate move, never on every pointer event.
-      if (
-        !reduced.matches &&
-        (!pointer.active ||
-          (pointer.age > 0.55 && Math.hypot(x - pointer.originX, y - pointer.originY) > p.rippleRadius * 0.4))
-      ) {
-        pointer.originX = x
-        pointer.originY = y
-        pointer.age = 0
+      const recent = pointer.ripples.at(-1)
+      if (!recent || (recent.age > 0.20 && (!pointer.active || Math.hypot(x - recent.x, y - recent.y) > 24))) {
+        pointer.ripples.push({ x, y, age: 0 })
       }
       pointer.active = true
       pointer.x = x

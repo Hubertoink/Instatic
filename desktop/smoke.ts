@@ -42,6 +42,20 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const firstFrame = await pixels()
   await expect.poll(async () => (await pixels()) !== firstFrame).toBe(true)
+  // Idle animation changes brightness only. A pointer wave puts ink in an empty
+  // column between grid cells, then releases every pixel back onto the lattice.
+  await page.mouse.move(2, 2)
+  const inkColumns = () => field.evaluate((canvas: HTMLCanvasElement) => {
+    const { width, height } = canvas
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+    const columns = new Array<boolean>(width).fill(false)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 4) columns[x] = true
+      }
+    }
+    return columns
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -49,7 +63,18 @@ try {
   const stillFrame = await pixels()
   await page.waitForTimeout(150)
   if ((await pixels()) !== stillFrame) throw Error('Pixel Field muss bei reduzierter Bewegung stillstehen.')
+  const restingColumns = await inkColumns()
+  const boundsField = await field.boundingBox()
+  if (!boundsField || !restingColumns.includes(false)) throw Error('Pixelraster fehlt.')
+  const target = { x: boundsField.x + boundsField.width / 2, y: boundsField.y + boundsField.height / 2 }
+  await page.mouse.move(target.x, target.y)
+  await page.waitForTimeout(100)
+  if ((await pixels()) !== stillFrame) throw Error('Hover muss reduzierte Bewegung respektieren.')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.mouse.move(target.x + 10, target.y)
+  const displaced = async () => (await inkColumns()).some((ink, x) => ink && !restingColumns[x])
+  await expect.poll(displaced, { intervals: [40] }).toBe(true)
+  await expect.poll(displaced, { timeout: 5000 }).toBe(false)
   const shots = process.env.DESKTOP_TEST_SCREENSHOTS
   if (shots) await page.screenshot({ path: join(shots, 'desktop-workspace.png') })
   await page.getByRole('button', { name: 'Lokale Website erstellen' }).click()

@@ -1,7 +1,7 @@
 {
   "name": "instatic-workspace",
   "productName": "Instatic Workspace",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Desktop-Arbeitsplatz für den Instatic-Fork",
   "author": "Instatic Workspace contributors",
   "private": true,
@@ -25,6 +25,7 @@
     "productName": "Instatic Workspace",
     "electronDist": "node_modules/electron/dist",
     "icon": "out/icon.png",
+    "beforePack": "./installer/build.cjs",
     "directories": {
       "output": "release"
     },
@@ -48,6 +49,7 @@
       ]
     },
     "nsis": {
+      "include": "installer/theme.nsh",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
