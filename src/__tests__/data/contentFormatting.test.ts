@@ -20,6 +20,25 @@ describe('persisted content formatting', () => {
     }
   }
 
+  it('keeps a styled heading editable with its alignment and inline marks', () => {
+    const md = '<h3 align="center" data-text-preset="custom-intro">The **river**</h3>'
+    const doc = markdownToProseMirrorDoc(md)
+    expect(doc.content[0].attrs).toEqual({ level: 3, textAlign: 'center', textPreset: 'custom-intro' })
+    expect(proseMirrorDocToMarkdown(doc)).toBe(md)
+    expect(sanitizeRichtext(renderMarkdownToHtml(md))).toContain('instatic-text-custom-intro')
+  })
+
+  it('publishes an adjacent caption inside the image figure and preserves its source link', () => {
+    const md = '![River](/uploads/river.jpg "lightbox")\n\n<p data-text-preset="caption">[(1)](#note) The river.</p>\n\nNext.'
+    const doc = markdownToProseMirrorDoc(md)
+    const html = sanitizeRichtext(renderMarkdownToHtml(proseMirrorDocToMarkdown(doc)))
+    expect(html).toContain('<figure><a')
+    expect(html).toContain('<figcaption class="instatic-text-caption"><a href="#note"')
+    expect(html).toContain('</figcaption></figure>')
+    expect(html).toContain('<p>Next.</p>')
+    expect(renderMarkdownToHtml('No image.\n\n<p data-text-preset="caption">Note</p>')).not.toContain('<figure>')
+  })
+
   it('round trips downloads and emits an actual download link', () => {
     const markdown = '[Wallpaper](/uploads/wallpaper.png "instatic:download")'
     expect(proseMirrorDocToMarkdown(markdownToProseMirrorDoc(markdown))).toBe(markdown)

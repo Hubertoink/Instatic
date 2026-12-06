@@ -13,6 +13,8 @@
  */
 import type { DbClient } from '../../db/client'
 import type { BranchScope } from '../../branches/scope'
+import { textPresets } from '@core/framework/textPresets'
+import { requireDataAccess } from './data/access'
 import { requireCapability } from '../../auth/authz'
 import { getDraftSite, getDraftSiteSeq } from '../../repositories/site'
 import { jsonResponse, methodNotAllowed } from '../../http'
@@ -23,6 +25,13 @@ export async function handleSiteRoutes(
   scope: BranchScope,
 ): Promise<Response | null> {
   const url = new URL(req.url)
+  if (url.pathname === '/admin/api/cms/text-presets') {
+    if (req.method !== 'GET') return methodNotAllowed()
+    const user = await requireDataAccess(req, db)
+    if (user instanceof Response) return user
+    const site = await getDraftSite(db, scope)
+    return jsonResponse({ presets: textPresets(site?.settings.framework?.typography?.textPresets) })
+  }
   if (url.pathname !== '/admin/api/cms/site') return null
   if (req.method !== 'GET') return methodNotAllowed()
 

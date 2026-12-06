@@ -24,6 +24,7 @@ import {
 } from '@site/panels/FrameworkScalePanel'
 import { useFrameworkChangeConfirm } from '@admin/shared/dialogs/FrameworkChangeConfirmDialog'
 import { applyTypographyGroupPatchPreview } from '@site/store/slices/site/framework/typography'
+import { TextPresetsSection } from './TextPresetsSection'
 import { FontsSection } from './FontsSection/FontsSection'
 import styles from './TypographyPanel.module.css'
 
@@ -199,6 +200,10 @@ export function TypographyTab() {
     onUpsertManualSize,
     onSetClassGenerators: wrappedSetClassGenerators,
     extraSections: [
+      {
+        id: 'text-presets', title: 'Text presets', position: 'top', defaultOpen: true,
+        icon: TextStartTIcon, render: () => <TextPresetsSection />,
+      },
       {
         id: 'fonts',
         title: 'Fonts',

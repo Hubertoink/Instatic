@@ -12,7 +12,7 @@
  * selection still active — no need to retreat to the slash menu.
  */
 
-import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { useContext, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import type { ChainedCommands, Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -23,7 +23,8 @@ import { isSafeUrl } from '@core/html-sanitize'
 import { LinkTargetFields } from '../BodyFloatingMenu/LinkTargetFields'
 import { ContextMenu, ContextMenuItem } from '@ui/components/ContextMenu'
 import type { IconProps } from 'pixel-art-icons/types'
-import { BODY_BLOCK_FORMATS, selectedBodyFormat, type BodyBlockFormat } from '../bodyBlockFormat'
+import { applyBodyFormat, bodyFormatOptions, canCaption, selectedBodyFormat } from '../bodyBlockFormat'
+import { BodyPresets } from '../bodyPresetsContext'
 import { CheckIcon } from 'pixel-art-icons/icons/check'
 import { ChevronDownIcon } from 'pixel-art-icons/icons/chevron-down'
 import { BoldIcon } from 'pixel-art-icons/icons/bold'
@@ -136,6 +137,7 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           isLink: false,
           linkHref: '',
           activeFormat: null,
+          captionAllowed: false,
           textAlign: 'left' as TextAlignKind,
         }
       }
@@ -149,42 +151,14 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
         isLink: ed.isActive('link'),
         linkHref: typeof linkAttrs.href === 'string' ? linkAttrs.href : '',
         activeFormat: selectedBodyFormat(ed.state.selection),
+        captionAllowed: canCaption(ed.state.selection),
         textAlign: readActiveTextAlign(ed),
       }
     },
   })
 
-  function applyBlockKind(kind: BodyBlockFormat): void {
-    const chain = editor.chain().focus()
-    switch (kind) {
-      case 'Paragraph':
-        chain.setParagraph().run()
-        return
-      case 'Heading 2':
-        chain.setNode('heading', { level: 2 }).run()
-        return
-      case 'Heading 3':
-        chain.setNode('heading', { level: 3 }).run()
-        return
-      case 'Heading 4':
-        chain.setNode('heading', { level: 4 }).run()
-        return
-      case 'Bullet list':
-        chain.toggleBulletList().run()
-        return
-      case 'Numbered list':
-        chain.toggleOrderedList().run()
-        return
-      case 'Quote':
-        chain.toggleBlockquote().run()
-        return
-      case 'Code block':
-        chain.toggleCodeBlock().run()
-        return
-    }
-  }
-
-  const currentBlockLabel = state.activeFormat ?? 'Block format'
+  const formats = bodyFormatOptions(useContext(BodyPresets))
+  const currentBlockLabel = formats.find(format => format.id === state.activeFormat)?.label ?? 'Block format'
 
   return (
     <BubbleMenu
@@ -335,19 +309,20 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           ariaLabel="Turn into"
           onClose={() => setTypeMenuRect(null)}
         >
-          {BODY_BLOCK_FORMATS.map((format) => (
+          {formats.map((format) => (
             <ContextMenuItem
-              key={format}
+              key={format.id}
+              disabled={format.tag === 'figcaption' && !state.captionAllowed}
               role="menuitemradio"
-              aria-checked={format === state.activeFormat}
-              active={format === state.activeFormat}
+              aria-checked={format.id === state.activeFormat}
+              active={format.id === state.activeFormat}
               onClick={() => {
-                applyBlockKind(format)
+                applyBodyFormat(editor.chain().focus(), format)
                 setTypeMenuRect(null)
               }}
             >
-              <span>{format}</span>
-              {format === state.activeFormat && <CheckIcon size={14} aria-hidden="true" />}
+              <span>{format.label}</span>
+              {format.id === state.activeFormat && <CheckIcon size={14} aria-hidden="true" />}
             </ContextMenuItem>
           ))}
         </ContextMenu>

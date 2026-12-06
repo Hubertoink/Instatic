@@ -45,11 +45,40 @@ export { firstMediaPathFromMarkdown as firstImagePathFromMarkdown } from './mark
 const marked = new Marked({ gfm: true, breaks: false })
 
 marked.use({
+  hooks: {
+    processAllTokens(tokens) {
+      // Pair an explicitly captioned image before rendering, while inline marks
+      // and the image/lightbox token are still structured.
+      for (let i = 0; i < tokens.length; i++) {
+        const image = tokens[i]
+        if (image.type !== 'paragraph' || image.tokens?.length !== 1 || image.tokens[0].type !== 'image') continue
+        let j = i + 1
+        while (tokens[j]?.type === 'space') j++
+        const caption = tokens[j]
+        if (caption?.type !== 'instaticAlignedBlock' || caption.preset !== 'caption') continue
+        tokens.splice(i, j - i + 1, {
+          type: 'instaticCaptionedImage', raw: image.raw + caption.raw,
+          image: image.tokens, caption,
+        })
+      }
+      return tokens
+    },
+  },
   extensions: [
+    {
+      name: 'instaticCaptionedImage',
+      renderer(token: Tokens.Generic) {
+        const caption = token.caption
+        const align = caption.alignment ? ` instatic-content-align--${caption.alignment}` : ''
+        return `<figure>${this.parser.parseInline(token.image)}<figcaption class="instatic-text-caption${align}">${this.parser.parseInline(caption.tokens)}</figcaption></figure>\n`
+      },
+    },
     {
       ...alignedBlock,
       renderer(token: Tokens.Generic) {
-        return `<${token.tag} class="instatic-content-align--${token.alignment}" style="text-align:${token.alignment}">${this.parser.parseInline(token.tokens ?? [])}</${token.tag}>\n`
+        const classes = [token.alignment && `instatic-content-align--${token.alignment}`, token.preset && `instatic-text-${token.preset}`].filter(Boolean).join(' ')
+        const style = token.alignment ? ` style="text-align:${token.alignment}"` : ''
+        return `<${token.tag} class="${classes}"${style}>${this.parser.parseInline(token.tokens ?? [])}</${token.tag}>\n`
       },
     },
     {

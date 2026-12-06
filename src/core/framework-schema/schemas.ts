@@ -326,7 +326,21 @@ export type FrameworkSpacingClassGenerator = FrameworkTypographyClassGenerator
 // FrameworkTypographySettings and FrameworkSpacingSettings
 // ---------------------------------------------------------------------------
 
+export const TextPresetTagSchema = Type.Union([
+  Type.Literal('p'), Type.Literal('h2'), Type.Literal('h3'), Type.Literal('h4'),
+  Type.Literal('blockquote'), Type.Literal('figcaption'),
+])
+export type TextPresetTag = Static<typeof TextPresetTagSchema>
+export const TextPresetSchema = Type.Object({
+  id: Type.String({ pattern: '^[a-z][a-z0-9-]{0,79}$' }),
+  label: Type.String({ minLength: 1, maxLength: 100 }),
+  tag: TextPresetTagSchema,
+  ruleId: Type.Optional(Type.String()),
+})
+export type TextPreset = Static<typeof TextPresetSchema>
+
 const FrameworkTypographySettingsSchema = Type.Object({
+  textPresets: Type.Optional(Type.Array(TextPresetSchema)),
   groups: withFallback(Type.Array(FrameworkTypographyGroupSchema), []),
   classes: Type.Optional(Type.Array(FrameworkTypographyClassGeneratorSchema)),
   isDisabled: Type.Optional(Type.Boolean()),

@@ -83,6 +83,7 @@ The serializer produces stable, idempotent output. Existing entries load with no
 | Surface | How |
 |---------|-----|
 | Bubble menu | Applies inline marks to selected text. The block-format dropdown checks the shared format of the selection. Mixed formats have no checkmark. |
+| Text presets | In Site → Framework → Type, choose a preset to edit its name, font, scale step and spacing, or add a paragraph or heading preset. Apply it in the block menu in Write or Live mode. Renaming a preset keeps existing blocks linked to its stable identifier. Choose Caption on the paragraph immediately after an image to publish a figure with a caption. |
 | Block options | The gutter menu checks the format of the block at the caret. |
 | Slash menu (`/`) | Contextual command menu at the caret — headings, lists, quote, code block, divider, table, media, data token |
 | Canvas notch | Top-center quick-action buttons — Heading, Text, Media, Insert data token. It does not show the Site editor's module picker. |

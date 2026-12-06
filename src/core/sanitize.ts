@@ -171,7 +171,7 @@ const RICHTEXT_CONFIG: SanitizerConfig = {
     'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ins',
     'a', 'ul', 'ol', 'li',
     'blockquote', 'code', 'pre',
-    'span', 'div', 'img',
+    'span', 'div', 'img', 'figure', 'figcaption',
   ],
   // Restrict attributes to safe subset; data-* is blocked by default
   ALLOWED_ATTR: [

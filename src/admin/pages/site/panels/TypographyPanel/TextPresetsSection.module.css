@@ -1,0 +1,8 @@
+.section, .form, .form label { display: grid; gap: var(--space-xs); min-width: 0; }
+.section, .form { gap: var(--space-s); }
+.list, .actions { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
+.list small { color: var(--text-subtle); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+.form label { font-size: var(--text-xs); }
+.preview { overflow: hidden; border-radius: var(--editor-radius); background: white; }
+.frame { display: block; width: var(--preview-width); height: 85px; border: 0; }

@@ -91,7 +91,7 @@ function buildSlashItems(onExternal: (action: SlashExternalAction) => void): Sla
       description: 'Section title',
       keywords: ['h2', 'heading', 'section', 'title'],
       command: ({ editor, range }) =>
-        editor.chain().focus().deleteRange(range).setNode('heading', { level: 2 }).run(),
+        editor.chain().focus().deleteRange(range).setNode('heading', { level: 2, textPreset: null }).run(),
     },
     {
       id: 'heading-3',
@@ -99,7 +99,7 @@ function buildSlashItems(onExternal: (action: SlashExternalAction) => void): Sla
       description: 'Sub-section',
       keywords: ['h3', 'heading', 'subsection'],
       command: ({ editor, range }) =>
-        editor.chain().focus().deleteRange(range).setNode('heading', { level: 3 }).run(),
+        editor.chain().focus().deleteRange(range).setNode('heading', { level: 3, textPreset: null }).run(),
     },
     {
       id: 'heading-4',
@@ -107,7 +107,7 @@ function buildSlashItems(onExternal: (action: SlashExternalAction) => void): Sla
       description: 'Small heading',
       keywords: ['h4', 'heading'],
       command: ({ editor, range }) =>
-        editor.chain().focus().deleteRange(range).setNode('heading', { level: 4 }).run(),
+        editor.chain().focus().deleteRange(range).setNode('heading', { level: 4, textPreset: null }).run(),
     },
     {
       id: 'bullet-list',
