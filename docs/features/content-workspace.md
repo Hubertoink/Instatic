@@ -82,7 +82,8 @@ The serializer produces stable, idempotent output. Existing entries load with no
 
 | Surface | How |
 |---------|-----|
-| Bubble menu | Appears on text selection — bold / italic / code / strike / link |
+| Bubble menu | Applies inline marks to selected text. The block-format dropdown checks the shared format of the selection. Mixed formats have no checkmark. |
+| Block options | The gutter menu checks the format of the block at the caret. |
 | Slash menu (`/`) | Contextual command menu at the caret — headings, lists, quote, code block, divider, table, media, data token |
 | Canvas notch | Top-center quick-action buttons — Heading, Text, Media, Insert data token. It does not show the Site editor's module picker. |
 | Input rules | `# ` → H1 (normalised), `## ` → H2, `**x**` → bold, `- ` → bullet, `` ``` `` → code block, etc. |

@@ -16,10 +16,12 @@
  * events for the y-coordinate refresh.
  */
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { ChainedCommands, Editor } from '@tiptap/core'
 import { Button } from '@ui/components/Button'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from '@ui/components/ContextMenu'
+import { selectedBodyFormat, type BodyBlockFormat } from '../bodyBlockFormat'
+import { CheckIcon } from 'pixel-art-icons/icons/check'
 import { HeadingIcon } from 'pixel-art-icons/icons/heading'
 import { BulletlistSolidIcon } from 'pixel-art-icons/icons/bulletlist-solid'
 import { TextStartTIcon } from 'pixel-art-icons/icons/text-start-t'
@@ -238,13 +240,8 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
   // selection isn't on an empty top-level paragraph, or the editor is
   // blurred and we don't want a sticky affordance.
   const [position, setPosition] = useState<ButtonPosition | null>(null)
-  // The quick-insert menu's anchor rect; opens on "+" click.
-  const [menuRect, setMenuRect] = useState<DOMRect | null>(null)
-  // Editor doc position at the moment the menu opened. Snapshot then
-  // restored on apply so the option lands on the paragraph the gutter
-  // button was pointing at — independent of where the editor's focus
-  // travels while the menu is open.
-  const selectionSnapshotRef = useRef<number | null>(null)
+  // The menu moves focus away from the editor. Mark and apply to the same original block.
+  const [menu, setMenu] = useState<{ rect: DOMRect; pos: number; format: BodyBlockFormat | null } | null>(null)
 
   useEffect(() => {
     if (!editor) return
@@ -293,11 +290,11 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
 
   // The button hides when the selection is no longer on an empty
   // paragraph (or the editor is blurred). The MENU, however, stays
-  // mounted as long as `menuRect` is set — otherwise the act of
+  // mounted as long as `menu` is set — otherwise the act of
   // opening it (ContextMenu autofocuses its first item, blurring the
   // editor) would immediately unmount it and the user could never
   // click an option.
-  if (!position && !menuRect && linkPosition === null) return null
+  if (!position && !menu && linkPosition === null) return null
 
   return (
     <>
@@ -330,33 +327,38 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
             // Restoring the snapshot inside `apply` keeps the click target
             // honest: "Heading" turns the paragraph the user was on into
             // a heading, even if focus has moved.
-            selectionSnapshotRef.current = editor.state.selection.from
-            setMenuRect(event.currentTarget.getBoundingClientRect())
+            const { selection } = editor.state
+            setMenu({ rect: event.currentTarget.getBoundingClientRect(), pos: selection.from, format: selectedBodyFormat(selection) })
           }}
         >
           <MoreVerticalSolidIcon size={12} aria-hidden="true" />
         </Button>
       )}
 
-      {menuRect && typeof document !== 'undefined' && (
+      {menu && typeof document !== 'undefined' && (
         <ContextMenu
-          x={menuRect.right + 6}
-          y={menuRect.top}
+          x={menu.rect.right + 6}
+          y={menu.rect.top}
           width={220}
           minWidth={220}
           zIndex={10001}
           ariaLabel="Block options"
-          onClose={() => setMenuRect(null)}
+          onClose={() => setMenu(null)}
         >
           {QUICK_INSERT.map((option, index) => {
             // Insert a divider whenever we cross a section boundary.
             // The first item never gets a leading divider.
             const prev = index > 0 ? QUICK_INSERT[index - 1] : null
             const showDivider = prev !== null && prev.section !== option.section
+            const isFormat = option.section === 'turn-into'
+            const checked = isFormat && option.label === menu.format
             return (
               <Fragment key={option.label}>
                 {showDivider && <ContextMenuSeparator />}
                 <ContextMenuItem
+                  role={isFormat ? 'menuitemradio' : 'menuitem'}
+                  aria-checked={isFormat ? checked : undefined}
+                  active={checked}
                   onClick={() => {
                     // Build a single transaction: focus at the snapshot
                     // position (or wherever the editor's current selection
@@ -364,20 +366,17 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
                     // the same chain. Wrapping it all in one chain means
                     // there's no inter-command window where Tiptap could
                     // refocus / reset selection.
-                    const restoredPos = selectionSnapshotRef.current
-                    const chain = restoredPos !== null
-                      ? editor.chain().focus(restoredPos)
-                      : editor.chain().focus()
+                    const chain = editor.chain().focus(menu.pos)
                     option.apply({
                       editor, chain, onPickMedia,
-                      onInsertLink: () => setLinkPosition(restoredPos ?? editor.state.selection.from),
+                      onInsertLink: () => setLinkPosition(menu.pos),
                     })
-                    setMenuRect(null)
-                    selectionSnapshotRef.current = null
+                    setMenu(null)
                   }}
                 >
                   {option.icon}
                   <span>{option.label}</span>
+                  {checked && <CheckIcon size={14} aria-hidden="true" />}
                 </ContextMenuItem>
               </Fragment>
             )
