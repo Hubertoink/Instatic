@@ -72,10 +72,11 @@ describe('entry outlet body binding', () => {
         const content = html.match(/<section data-instatic-content-region>([\s\S]*?)<\/section>/)?.[1]
         expect(content).toBeDefined()
         for (const output of [String(resolved.html), content ?? '']) {
-          expect(output).toContain('<img src="/uploads/photo.jpg"')
-          expect(output).toContain('alt="Alt text"')
-          expect(output).toContain('title="Photo title"')
-          expect(output).toContain('loading="lazy"')
+          const doc = new DOMParser().parseFromString(output, 'text/html')
+          const image = doc.querySelector('img[src="/uploads/photo.jpg"]')
+          expect(image?.getAttribute('alt')).toBe('Alt text')
+          expect(image?.getAttribute('title')).toBe('Photo title')
+          expect(image?.getAttribute('loading')).toBe('lazy')
           expect(output).toContain('<h2>Heading</h2>')
           expect(output).toContain('href="https://example.com"')
           expect(output).toContain('After.')
