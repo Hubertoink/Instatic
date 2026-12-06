@@ -1,18 +1,5 @@
 import type { MediaImagePresentation } from './mediaImagePresentation'
-
-/** ProseMirror JSON shapes shared by the Markdown converter and its callers. */
-export interface JSONMark {
-  type: string
-  attrs?: Record<string, unknown>
-}
-
-export interface JSONNode {
-  type: string
-  attrs?: Record<string, unknown>
-  content?: JSONNode[]
-  marks?: JSONMark[]
-  text?: string
-}
+import type { JSONNode } from './proseMirrorJson'
 
 export function mediaNode(
   mediaType: 'image' | 'video',

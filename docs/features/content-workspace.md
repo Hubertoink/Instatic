@@ -62,7 +62,11 @@ Round-trip functions live in `src/core/markdown/markdownDocument.ts`:
 - `markdownToProseMirrorDoc(md)` — parse markdown → ProseMirror node tree
 - `proseMirrorDocToMarkdown(doc)` — serialize ProseMirror node tree → markdown
 
+The inline serializer (`src/core/markdown/inlineMarkdown.ts`) emits mark delimiters between text runs. Whitespace at the edge of a bold, italic or strike span is moved outside its delimiters (`**word** `, never `**word **`), since CommonMark ignores a delimiter next to whitespace. A link URL that CommonMark cannot read back as a bare destination (whitespace, unbalanced parentheses, a backslash, or a leading `<`) is written between angle brackets (`[PDF](<https://e.com/a b.pdf>)`); every other URL is written bare.
+
 The serializer produces stable, idempotent output. Existing entries load with no migration; the grammar is a strict superset of what was stored before.
+
+Raw HTML is editable source text. Serialization preserves complete HTML blocks and inline tag syntax, including image URLs and attribute values, using the same `marked` grammar as parsing. Ordinary text outside inline tags still receives Markdown escaping. Published HTML continues through the publisher's sanitizer; preserving source does not bypass sanitization.
 
 ### Supported grammar
 
@@ -76,13 +80,16 @@ The serializer produces stable, idempotent output. Existing entries load with no
 | Horizontal rule | `---` |
 | Tables | GFM pipe-table syntax |
 | Media | `![alt](src)` for images, `@[video](src)` for videos |
+| Raw HTML | HTML blocks and inline tags retain their source syntax through edits |
 | Data tokens | `{source.field}` — plain inline text in the editor; resolved by the publisher at render time |
 
 ### Insertion surfaces
 
 | Surface | How |
 |---------|-----|
-| Bubble menu | Appears on text selection — bold / italic / code / strike / link |
+| Bubble menu | Applies inline marks to selected text. The block-format dropdown checks the shared format of the selection. Mixed formats have no checkmark. |
+| Text presets | In Site → Framework → Type, choose a preset to edit its name, font, scale step and spacing, or add a paragraph or heading preset. Apply it in the block menu in Write or Live mode. Renaming a preset keeps existing blocks linked to its stable identifier. Choose Caption on the paragraph immediately after an image to publish a figure with a caption. |
+| Block options | The gutter menu checks the format of the block at the caret. |
 | Slash menu (`/`) | Contextual command menu at the caret — headings, lists, quote, code block, divider, table, media, data token |
 | Canvas notch | Top-center quick-action buttons — Heading, Text, Media, Insert data token. It does not show the Site editor's module picker. |
 | Input rules | `# ` → H1 (normalised), `## ` → H2, `**x**` → bold, `- ` → bullet, `` ``` `` → code block, etc. |
@@ -119,6 +126,8 @@ Collections are `data_tables` with `kind: 'postType'`. The four system tables (`
 ---
 
 ## Settings panel and reopen notch
+
+On phones, selecting or saving a post respects a closed Settings panel so the document stays visible. The canvas notch opens Settings when the author needs it.
 
 `ContentSettingsPanel` is the right-hand panel. It is entry-specific: it renders only when an entry is selected (`contentRightPanel` is `undefined` when `workspace.selectedEntry` is `null`).
 `AdminWorkspaceCanvasLayout` treats an absent `contentRightPanel` as "no right panel available",
@@ -199,6 +208,8 @@ Body content is exchanged with the model as markdown. The browser bridge convert
   - `src/admin/pages/content/hooks/useContentWorkspace.ts` — collection/entry state
   - `src/admin/pages/content/hooks/useContentEntryDraft.ts` — field draft state
   - `src/core/markdown/markdownDocument.ts` — markdown ↔ ProseMirror round-trip
+  - `src/core/markdown/inlineMarkdown.ts` — inline mark serializer (delimiters, edge whitespace)
+  - `src/core/markdown/htmlPassthrough.ts` — preserve HTML syntax while escaping Markdown text
   - `src/admin/layouts/AdminWorkspaceCanvasLayout/AdminWorkspaceCanvasLayout.tsx` — workspace shell + notch
 
 ---

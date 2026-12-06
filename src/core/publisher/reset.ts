@@ -81,6 +81,8 @@ export const PUBLISHER_RESET_CSS = [
   ':where(input, button, textarea, select) { font: inherit; color: inherit; }',
   ':where(button) { background: none; border: 0; cursor: pointer; }',
 
+  ':where(.instatic-text-lead) { font-size: 1.2em; }',
+  ':where(.instatic-text-caption) { font-size: .875em; }',
   '.instatic-lightbox-trigger { cursor: zoom-in; }',
   'img[data-instatic-lightbox][role="button"] { cursor: zoom-in; }',
   ':root .instatic-content-align--left { text-align: left; }',

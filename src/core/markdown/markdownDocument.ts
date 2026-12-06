@@ -27,8 +27,10 @@
 import { Marked, type Tokens, type Token } from 'marked'
 import { alignedBlock, serializeAlignedBlock } from './alignedBlock'
 import { normalizeMediaImageSize, parseMediaImageTitle, serializeMediaImageTitle, escapeImageTitle, type MediaImagePresentation } from './mediaImagePresentation'
-
-import { mediaNode, type JSONMark, type JSONNode } from './documentNodes'
+import { mediaNode } from './documentNodes'
+import { isRawHtmlBlock } from './htmlPassthrough'
+import { inlineToMarkdown } from './inlineMarkdown'
+import { sameMark, type JSONMark, type JSONNode } from './proseMirrorJson'
 
 type DocNode = JSONNode & { type: 'doc' }
 
@@ -113,7 +115,7 @@ function tokenToBlockNode(token: Token): JSONNode | JSONNode[] | null {
       const block = token as Tokens.Generic
       return {
         type: block.tag === 'p' ? 'paragraph' : 'heading',
-        attrs: { ...(block.tag === 'p' ? {} : { level: Number(block.tag.slice(1)) }), textAlign: block.alignment },
+        attrs: { ...(block.tag === 'p' ? {} : { level: Number(block.tag.slice(1)) }), ...(block.alignment ? { textAlign: block.alignment } : {}), ...(block.preset ? { textPreset: block.preset } : {}) },
         content: inlineTokensToNodes(block.tokens ?? [], []),
       }
     }
@@ -434,17 +436,6 @@ function addMark(marks: JSONMark[], mark: JSONMark): JSONMark[] {
   return [...marks, mark]
 }
 
-function sameMark(a: JSONMark, b: JSONMark): boolean {
-  if (a.type !== b.type) return false
-  const aAttrs = a.attrs ?? {}
-  const bAttrs = b.attrs ?? {}
-  const keys = new Set([...Object.keys(aAttrs), ...Object.keys(bAttrs)])
-  for (const key of keys) {
-    if (aAttrs[key] !== bAttrs[key]) return false
-  }
-  return true
-}
-
 function cloneMark(mark: JSONMark): JSONMark {
   return mark.attrs ? { type: mark.type, attrs: { ...mark.attrs } } : { type: mark.type }
 }
@@ -484,11 +475,16 @@ function blockNodesToMarkdown(nodes: JSONNode[]): string {
 
 function blockNodeToMarkdown(node: JSONNode): string {
   switch (node.type) {
-    case 'paragraph':
-      return serializeAlignedBlock('p', node.attrs?.textAlign, inlineToMarkdown(node.content ?? [])) ?? inlineToMarkdown(node.content ?? [])
+    case 'paragraph': {
+      const content = node.content ?? []
+      const raw = content.every((child) => child.type === 'text' && !child.marks?.length)
+        ? content.map((child) => child.text ?? '').join('') : ''
+      const text = isRawHtmlBlock(raw) ? raw : inlineToMarkdown(content)
+      return serializeAlignedBlock('p', node.attrs?.textAlign, text, node.attrs?.textPreset) ?? text
+    }
     case 'heading': {
       const level = clampHeadingLevel(numberAttr(node, 'level', 2))
-      return serializeAlignedBlock(`h${level}`, node.attrs?.textAlign, inlineToMarkdown(node.content ?? [])) ?? `${'#'.repeat(level)} ${inlineToMarkdown(node.content ?? [])}`
+      return serializeAlignedBlock(`h${level}`, node.attrs?.textAlign, inlineToMarkdown(node.content ?? []), node.attrs?.textPreset) ?? `${'#'.repeat(level)} ${inlineToMarkdown(node.content ?? [])}`
     }
     case 'blockquote':
       return blockNodesToMarkdown(node.content ?? [])
@@ -564,103 +560,6 @@ function tableToMarkdown(node: JSONNode): string {
 function cellToInline(cell: JSONNode): string {
   const paragraphs = (cell.content ?? []).filter((c) => c.type === 'paragraph')
   return paragraphs.map((p) => inlineToMarkdown(p.content ?? [])).join(' ')
-}
-
-// ---------------------------------------------------------------------------
-// Inline serializer — emits mark deltas
-// ---------------------------------------------------------------------------
-
-interface InlineRun {
-  text: string
-  marks: JSONMark[]
-}
-
-function inlineToMarkdown(nodes: JSONNode[]): string {
-  const runs: InlineRun[] = []
-  collectInlineRuns(nodes, runs)
-  return runsToMarkdown(runs)
-}
-
-function collectInlineRuns(nodes: JSONNode[], runs: InlineRun[]): void {
-  for (const node of nodes) {
-    if (node.type === 'text') {
-      runs.push({ text: node.text ?? '', marks: node.marks ?? [] })
-    } else if (node.type === 'hardBreak') {
-      runs.push({ text: '\n', marks: [] })
-    }
-    // Other inline node types (none today) would slot in here.
-  }
-}
-
-const MARK_OPEN: Record<string, string> = {
-  bold: '**',
-  italic: '*',
-  strike: '~~',
-  code: '`',
-}
-
-// Marks with asymmetric open/close (link, underline) are handled
-// explicitly in `openMark` / `closeMark`. Listed here purely so the
-// mark-sort below has a stable ordering for them.
-const MARK_ORDER = ['link', 'underline', 'code', 'bold', 'italic', 'strike']
-
-function runsToMarkdown(runs: InlineRun[]): string {
-  // Normalise mark order so identical mark sets produce identical
-  // open/close sequences. Code is the innermost mark by convention.
-  const normalised = runs.map((run) => ({
-    text: run.text,
-    marks: [...run.marks].sort((a, b) => MARK_ORDER.indexOf(a.type) - MARK_ORDER.indexOf(b.type)),
-  }))
-
-  let out = ''
-  const active: JSONMark[] = []
-  for (const run of normalised) {
-    const next = run.marks
-    // Close marks that aren't in `next` (in reverse open order).
-    while (active.length > 0 && !marksContain(next, active[active.length - 1])) {
-      const closed = active.pop()
-      if (closed) out += closeMark(closed)
-    }
-    // Open marks that aren't in `active`.
-    for (const mark of next) {
-      if (!marksContain(active, mark)) {
-        out += openMark(mark)
-        active.push(mark)
-      }
-    }
-    out += escapeInline(run.text, active)
-  }
-  while (active.length > 0) {
-    const closed = active.pop()
-    if (closed) out += closeMark(closed)
-  }
-  return out
-}
-
-function marksContain(list: JSONMark[], mark: JSONMark): boolean {
-  return list.some((m) => sameMark(m, mark))
-}
-
-function openMark(mark: JSONMark): string {
-  if (mark.type === 'link') return '['
-  if (mark.type === 'underline') return '<u>'
-  return MARK_OPEN[mark.type] ?? ''
-}
-
-function closeMark(mark: JSONMark): string {
-  if (mark.type === 'link') {
-    const href = (mark.attrs?.href ?? '') as string
-    return `](${href}${mark.attrs?.download != null ? ' "instatic:download"' : ''})`
-  }
-  if (mark.type === 'underline') return '</u>'
-  return MARK_OPEN[mark.type] ?? ''
-}
-
-function escapeInline(text: string, marks: JSONMark[]): string {
-  // Inside a code mark, no escaping (and no marks inside it anyway).
-  if (marks.some((m) => m.type === 'code')) return text
-  // Escape characters that would otherwise be parsed as markdown.
-  return text.replace(/([\\`*_~[\]])/g, '\\$1')
 }
 
 // ---------------------------------------------------------------------------

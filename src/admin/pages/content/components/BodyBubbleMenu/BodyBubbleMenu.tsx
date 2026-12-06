@@ -12,7 +12,7 @@
  * selection still active — no need to retreat to the slash menu.
  */
 
-import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { useContext, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import type { ChainedCommands, Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -23,6 +23,9 @@ import { isSafeUrl } from '@core/html-sanitize'
 import { LinkTargetFields } from '../BodyFloatingMenu/LinkTargetFields'
 import { ContextMenu, ContextMenuItem } from '@ui/components/ContextMenu'
 import type { IconProps } from 'pixel-art-icons/types'
+import { applyBodyFormat, bodyFormatOptions, canCaption, selectedBodyFormat } from '../bodyBlockFormat'
+import { BodyPresets } from '../bodyPresetsContext'
+import { CheckIcon } from 'pixel-art-icons/icons/check'
 import { ChevronDownIcon } from 'pixel-art-icons/icons/chevron-down'
 import { BoldIcon } from 'pixel-art-icons/icons/bold'
 import { ItalicIcon } from 'pixel-art-icons/icons/italic'
@@ -56,27 +59,6 @@ interface BodyBubbleMenuProps {
    */
   iframeEl?: HTMLIFrameElement | null
 }
-
-type BlockKind =
-  | 'paragraph'
-  | 'heading-2'
-  | 'heading-3'
-  | 'heading-4'
-  | 'bullet-list'
-  | 'ordered-list'
-  | 'blockquote'
-  | 'code-block'
-
-const BLOCK_OPTIONS: Array<{ kind: BlockKind; label: string }> = [
-  { kind: 'paragraph', label: 'Paragraph' },
-  { kind: 'heading-2', label: 'Heading 2' },
-  { kind: 'heading-3', label: 'Heading 3' },
-  { kind: 'heading-4', label: 'Heading 4' },
-  { kind: 'bullet-list', label: 'Bullet list' },
-  { kind: 'ordered-list', label: 'Numbered list' },
-  { kind: 'blockquote', label: 'Quote' },
-  { kind: 'code-block', label: 'Code block' },
-]
 
 export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
   const [linkDraft, setLinkDraft] = useState<string | null>(null)
@@ -154,8 +136,8 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           isCode: false,
           isLink: false,
           linkHref: '',
-          activeBlockLabel: 'Paragraph',
-          activeBlockKind: 'paragraph' as BlockKind,
+          activeFormat: null,
+          captionAllowed: false,
           textAlign: 'left' as TextAlignKind,
         }
       }
@@ -168,44 +150,15 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
         isCode: ed.isActive('code'),
         isLink: ed.isActive('link'),
         linkHref: typeof linkAttrs.href === 'string' ? linkAttrs.href : '',
-        activeBlockLabel: readActiveBlockLabel(ed),
-        activeBlockKind: readActiveBlockKind(ed),
+        activeFormat: selectedBodyFormat(ed.state.selection),
+        captionAllowed: canCaption(ed.state.selection),
         textAlign: readActiveTextAlign(ed),
       }
     },
   })
 
-  function applyBlockKind(kind: BlockKind): void {
-    const chain = editor.chain().focus()
-    switch (kind) {
-      case 'paragraph':
-        chain.setParagraph().run()
-        return
-      case 'heading-2':
-        chain.setNode('heading', { level: 2 }).run()
-        return
-      case 'heading-3':
-        chain.setNode('heading', { level: 3 }).run()
-        return
-      case 'heading-4':
-        chain.setNode('heading', { level: 4 }).run()
-        return
-      case 'bullet-list':
-        chain.toggleBulletList().run()
-        return
-      case 'ordered-list':
-        chain.toggleOrderedList().run()
-        return
-      case 'blockquote':
-        chain.toggleBlockquote().run()
-        return
-      case 'code-block':
-        chain.toggleCodeBlock().run()
-        return
-    }
-  }
-
-  const currentBlockLabel = state.activeBlockLabel
+  const formats = bodyFormatOptions(useContext(BodyPresets))
+  const currentBlockLabel = formats.find(format => format.id === state.activeFormat)?.label ?? 'Block format'
 
   return (
     <BubbleMenu
@@ -233,7 +186,7 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           <>
             <Button
               variant="ghost"
-              size="xs"
+              size="sm"
               tooltip="Turn into…"
               className={styles.blockTypeButton}
               onMouseDown={(event) => event.preventDefault()}
@@ -312,11 +265,10 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
             <span className={styles.divider} aria-hidden="true" />
             <Button
               variant="ghost"
-              size="xs"
+              size="sm"
               iconOnly
               tooltip="Insert block below"
               aria-label="Insert block below"
-              className={styles.markButton}
               onMouseDown={(event) => event.preventDefault()}
               onClick={(event) => {
                 setInsertMenuRect(event.currentTarget.getBoundingClientRect())
@@ -353,19 +305,24 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           width={160}
           minWidth={160}
           zIndex={10001}
+          maxHeight={440}
           ariaLabel="Turn into"
           onClose={() => setTypeMenuRect(null)}
         >
-          {BLOCK_OPTIONS.map((option) => (
+          {formats.map((format) => (
             <ContextMenuItem
-              key={option.kind}
-              active={option.kind === state.activeBlockKind}
+              key={format.id}
+              disabled={format.tag === 'figcaption' && !state.captionAllowed}
+              role="menuitemradio"
+              aria-checked={format.id === state.activeFormat}
+              active={format.id === state.activeFormat}
               onClick={() => {
-                applyBlockKind(option.kind)
+                applyBodyFormat(editor.chain().focus(), format)
                 setTypeMenuRect(null)
               }}
             >
-              <span>{option.label}</span>
+              <span>{format.label}</span>
+              {format.id === state.activeFormat && <CheckIcon size={14} aria-hidden="true" />}
             </ContextMenuItem>
           ))}
         </ContextMenu>
@@ -483,12 +440,11 @@ function MarkButton({ label, icon: Icon, active, onClick }: MarkButtonProps) {
   return (
     <Button
       variant={active ? 'primary' : 'ghost'}
-      size="xs"
+      size="sm"
       iconOnly
       tooltip={label}
       aria-label={label}
       aria-pressed={active}
-      className={styles.markButton}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
@@ -534,11 +490,11 @@ function LinkEditor({ initial, initialDownload, onCancel, onClear, onSubmit }: L
       />
       <LinkTargetFields url={value} download={download} onDownloadChange={setDownload}
         onUrlChange={setValue} />
-      <Button type="submit" variant="primary" size="xs" disabled={!valid}>
+      <Button type="submit" variant="primary" size="sm" disabled={!valid}>
         Apply
       </Button>
       {initial.length > 0 && (
-        <Button type="button" variant="ghost" size="xs" onClick={onClear}>
+        <Button type="button" variant="ghost" size="sm" onClick={onClear}>
           Remove
         </Button>
       )}
@@ -554,34 +510,6 @@ function sliceContainsNonTextAtom(content: {
     if (child.isAtom && !child.isText) found = true
   })
   return found
-}
-
-function readActiveBlockLabel(editor: Editor): string {
-  return readActiveBlockKindLabel(readActiveBlockKind(editor))
-}
-
-function readActiveBlockKindLabel(kind: BlockKind): string {
-  switch (kind) {
-    case 'paragraph': return 'Paragraph'
-    case 'heading-2': return 'Heading 2'
-    case 'heading-3': return 'Heading 3'
-    case 'heading-4': return 'Heading 4'
-    case 'bullet-list': return 'Bullet list'
-    case 'ordered-list': return 'Numbered list'
-    case 'blockquote': return 'Quote'
-    case 'code-block': return 'Code block'
-  }
-}
-
-function readActiveBlockKind(editor: Editor): BlockKind {
-  if (editor.isActive('heading', { level: 2 })) return 'heading-2'
-  if (editor.isActive('heading', { level: 3 })) return 'heading-3'
-  if (editor.isActive('heading', { level: 4 })) return 'heading-4'
-  if (editor.isActive('bulletList')) return 'bullet-list'
-  if (editor.isActive('orderedList')) return 'ordered-list'
-  if (editor.isActive('blockquote')) return 'blockquote'
-  if (editor.isActive('codeBlock')) return 'code-block'
-  return 'paragraph'
 }
 
 type TextAlignKind = 'left' | 'center' | 'right' | 'justify'

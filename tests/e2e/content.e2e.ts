@@ -11,6 +11,7 @@ import {
   insertModuleViaPicker,
   insertNotchModule,
   login,
+  newestTemplatePriority,
   openSiteEditor,
   openSitePanel,
   publishDraft,
@@ -37,6 +38,52 @@ test.describe('content', () => {
       await page.reload()
       await expect(entryRow(page, title)).toBeVisible()
     })
+  })
+
+  test('creates a text preset and keeps it selected after a rename', async ({ page }) => {
+    const suffix = Date.now().toString(36)
+    const label = 'Lead ' + suffix
+    const title = 'Preset article ' + suffix
+    const presets = () => page.request.get('/admin/api/cms/text-presets').then(r => r.json())
+    async function openPresets() {
+      await openSiteEditor(page)
+      if (!await page.getByRole('button', { name: 'Type', exact: true }).isVisible()) {
+        await page.getByTestId('panel-rail-framework').click()
+      }
+      await page.getByRole('button', { name: 'Type', exact: true }).click()
+    }
+
+    await openPresets()
+    await page.getByRole('button', { name: 'Add text preset' }).click()
+    await page.getByLabel('Name', { exact: true }).fill(label)
+    await page.getByLabel('Font size', { exact: true }).fill('26px')
+    const sample = page.frameLocator('iframe[title="Text preset preview"]').locator('.sample')
+    await expect(sample).toHaveCSS('font-size', '26px')
+    await page.getByRole('button', { name: 'Mobile', exact: true }).last().click()
+    await expect(sample).toHaveCSS('font-size', '26px')
+    await page.getByRole('button', { name: 'Apply preset' }).click()
+    await expect.poll(presets).toMatchObject({ presets: expect.arrayContaining([expect.objectContaining({ label })]) })
+
+    await page.goto('/admin/content')
+    await startNewPost(page)
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
+    const body = page.getByTestId('content-body-editor')
+    await body.click()
+    await page.keyboard.type('Opening paragraph')
+    await page.getByRole('button', { name: 'Block options' }).click()
+    await page.getByRole('menuitemradio', { name: label, exact: true }).click()
+    await saveSelectedDraft(page, title)
+
+    await openPresets()
+    await page.getByRole('button', { name: label + ' p', exact: true }).click()
+    await page.getByLabel('Name', { exact: true }).fill(label + ' renamed')
+    await page.getByRole('button', { name: 'Apply preset' }).click()
+    await expect.poll(presets).toMatchObject({ presets: expect.arrayContaining([expect.objectContaining({ label: label + ' renamed' })]) })
+    await page.goto('/admin/content')
+    await entryRow(page, title).click()
+    await body.getByText('Opening paragraph').click()
+    await page.getByRole('button', { name: 'Block options' }).click()
+    await expect(page.getByRole('menuitemradio', { name: label + ' renamed', exact: true })).toBeChecked()
   })
 
   test('inserts slash-menu blocks and data tokens into the rich body (CONTENT-003)', async ({
@@ -82,6 +129,22 @@ test.describe('content', () => {
       await expect(bodyEditor.locator('h2')).toHaveText('Release notes')
       await expect(bodyEditor).toContainText('{currentEntry.title}')
     })
+
+    await test.step('identify the saved heading in both block menus', async () => {
+      const bodyEditor = page.getByTestId('content-body-editor')
+      await bodyEditor.locator('h2').click()
+      await page.getByRole('button', { name: 'Block options' }).click()
+      const blockMenu = page.getByRole('menu', { name: 'Block options' })
+      await expect(blockMenu.getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
+      await expect(blockMenu.getByRole('menuitemradio', { name: 'Paragraph' })).not.toBeChecked()
+      await blockMenu.getByRole('menuitemradio', { name: 'Heading 2' }).press('Escape')
+      await expect(blockMenu).toBeHidden()
+      await bodyEditor.locator('h2').click()
+      await page.keyboard.press('Home')
+      await page.keyboard.press('Shift+End')
+      await page.getByTestId('content-bubble-menu').getByRole('button', { name: 'Heading 2' }).click()
+      await expect(page.getByRole('menu', { name: 'Turn into' }).getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
+    })
   })
 
   test('opens the content AI assistant with no-provider guidance (CONTENT-007)', async ({
@@ -118,7 +181,7 @@ test.describe('content', () => {
       const suffix = Date.now().toString(36)
 
       await test.step('author and publish the Posts template live preview renders through', async () => {
-        await createPostsBodyTemplate(page, suffix, 10)
+        await createPostsBodyTemplate(page, suffix)
         await publishDraft(page)
       })
 
@@ -223,10 +286,10 @@ test.describe('content', () => {
       const suffix = Date.now().toString(36)
 
       await test.step('recover from a failed site publish and publish the Posts template', async () => {
-        await createPostsBodyTemplate(page, suffix, 20)
+        await createPostsBodyTemplate(page, suffix)
         await page.route('**/admin/api/cms/publish', route =>
           route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } }), { times: 1 })
-        const publish = page.getByRole('button', { name: 'Publish site', exact: true })
+        const publish = page.getByTestId('toolbar-publish-btn')
         await publish.click()
         await expect(publish).toHaveText('Retry publish')
         await publishDraft(page)
@@ -556,7 +619,7 @@ async function createPostsTemplate(
   await dialog.getByLabel('Applies to').click()
   await page.getByRole('option', { name: 'Post types' }).click()
   await dialog.getByLabel('Posts').setChecked(true)
-  await dialog.getByLabel('Priority').fill('150')
+  await dialog.getByLabel('Priority').fill(String(newestTemplatePriority()))
   await dialog.getByRole('button', { name: 'Save' }).click()
 
   await expect(dialog).toBeHidden()
@@ -566,7 +629,6 @@ async function createPostsTemplate(
 async function createPostsBodyTemplate(
   page: Page,
   suffix: string,
-  priority: number,
 ): Promise<void> {
   await openSiteEditor(page)
   await openSitePanel(page)
@@ -579,7 +641,7 @@ async function createPostsBodyTemplate(
   await dialog.getByLabel('Applies to').click()
   await page.getByRole('option', { name: 'Post types' }).click()
   await dialog.getByLabel('Posts').setChecked(true)
-  await dialog.getByLabel('Priority').fill(String(priority))
+  await dialog.getByLabel('Priority').fill(String(newestTemplatePriority()))
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
 

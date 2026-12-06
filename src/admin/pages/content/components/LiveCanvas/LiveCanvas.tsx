@@ -60,6 +60,7 @@ import {
   proseMirrorDocToMarkdown,
 } from '@core/markdown/markdownDocument'
 import { MediaNode, type MediaAttributes } from '@content/nodes/MediaNode'
+import { TextPresetAttribute } from '@content/nodes/TextPresetAttribute'
 import { ContentLinkAttributes } from '@content/nodes/ContentLinkAttributes'
 import type { TiptapBodyEditorHandle } from '@content/TiptapBodyEditor'
 import { previewCmsDataRow } from '@core/persistence/cmsData'
@@ -182,9 +183,13 @@ function relaxLastChildCombinators(doc: Document): void {
     }
     for (const rule of snapshot) {
       const selectors = rule.selectorText.split(',').map((s) => s.trim())
-      const relaxed = selectors
-        .map(relaxLastChildCombinator)
-        .filter((s): s is string => s !== null)
+      const relaxed = selectors.flatMap(selector => {
+        const descendant = relaxLastChildCombinator(selector)
+        const result = descendant ? [descendant] : []
+        // Captions are editable paragraphs until the publisher pairs them with their image.
+        if (/\bfigcaption$/.test(selector)) result.push((descendant ?? selector).replace(/\bfigcaption$/, '.instatic-text-caption'))
+        return result
+      })
       if (relaxed.length === 0) continue
       const relaxedSelector = relaxed.join(', ')
       const declarations = rule.style.cssText
@@ -453,6 +458,7 @@ export function LiveCanvas({
       element: target,
       editable: !readOnly,
       extensions: [
+        TextPresetAttribute,
         ContentLinkAttributes,
         StarterKit.configure({
           heading: { levels: [2, 3, 4] },
