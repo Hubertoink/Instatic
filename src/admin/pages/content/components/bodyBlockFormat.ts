@@ -2,7 +2,7 @@ import type { ChainedCommands } from '@tiptap/core'
 import type { ResolvedPos } from '@tiptap/pm/model'
 import type { Selection } from '@tiptap/pm/state'
 import type { TextPreset } from '@core/framework-schema'
-import { nativePresetId } from '@core/framework/textPresets'
+import { nativePresetId } from '@core/framework'
 
 export type BodyFormatOption = Pick<TextPreset, 'id' | 'label'> & { tag: TextPreset['tag'] | 'bulletList' | 'orderedList' | 'codeBlock' }
 export function bodyFormatOptions(presets: TextPreset[]): BodyFormatOption[] {

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Type } from '@sinclair/typebox'
 import { apiRequest } from '@core/http'
 import { TextPresetSchema } from '@core/framework-schema'
-import { STANDARD_TEXT_PRESETS } from '@core/framework/textPresets'
+import { STANDARD_TEXT_PRESETS } from '@core/framework'
 import { getErrorMessage } from '@core/utils/errorMessage'
 
 import { BodyPresets } from './bodyPresetsContext'

@@ -9,13 +9,14 @@
  */
 
 import { nanoid } from 'nanoid'
-import { presetRule, presetSelector } from '@core/framework/textPresets'
 import { nextRuleOrder } from '../../styleRule/helpers'
 import type { SiteDocument } from '@core/page-tree'
 import type { FrameworkTypographyGroup } from '@core/framework-schema'
 import {
   buildDefaultTypographyGroup,
   makeFreshTypographyGroup,
+  presetRule,
+  presetSelector,
   nextTypographyTabValues,
 } from '@core/framework'
 import { createScaleGroupActions } from './scaleGroups'

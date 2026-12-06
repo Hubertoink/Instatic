@@ -13,7 +13,7 @@
  */
 import type { DbClient } from '../../db/client'
 import type { BranchScope } from '../../branches/scope'
-import { textPresets } from '@core/framework/textPresets'
+import { textPresets } from '@core/framework'
 import { requireDataAccess } from './data/access'
 import { requireCapability } from '../../auth/authz'
 import { getDraftSite, getDraftSiteSeq } from '../../repositories/site'
