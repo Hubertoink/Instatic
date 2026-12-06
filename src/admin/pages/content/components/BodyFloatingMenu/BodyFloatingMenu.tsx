@@ -44,8 +44,11 @@ interface BodyFloatingMenuProps {
    * Called when the user picks the "Media" item — the host opens its
    * picker modal and, on confirm, inserts a media node at the editor's
    * current selection via the imperative ref it already owns.
+   *
+   * Omit it for a document that cannot hold media (an email template): the
+   * "Image / Video" item is then left out of the menu.
    */
-  onPickMedia: () => void
+  onPickMedia?: () => void
   /**
    * When set, the editor lives inside this iframe and the gutter "+"
    * button needs to render in the host document with viewport-fixed
@@ -64,7 +67,7 @@ interface QuickInsertContext {
    * just add one node-level command and `.run()`.
    */
   chain: ChainedCommands
-  onPickMedia: () => void
+  onPickMedia?: () => void
 }
 
 interface QuickInsertOption {
@@ -78,6 +81,8 @@ interface QuickInsertOption {
    * a divider between groups. Order of sections matches catalog order.
    */
   section: 'turn-into' | 'insert' | 'block'
+  /** Offered only when the host can pick media. */
+  needsMedia?: boolean
   apply: (ctx: QuickInsertContext) => boolean
 }
 
@@ -100,13 +105,14 @@ const QUICK_INSERT: QuickInsertOption[] = [
     label: 'Image / Video',
     description: 'From media library',
     icon: <ImagesSolidIcon size={14} aria-hidden="true" />,
+    needsMedia: true,
     apply: ({ onPickMedia }) => {
       // The host opens the existing media-picker modal and handles
       // insertion via the editor's imperative ref once the user picks
       // an asset. We don't need to position the caret here — the
       // chain's `.focus(snapshotPos)` already restored selection to
       // the block, and `insertMedia` splits at the caret as expected.
-      onPickMedia()
+      onPickMedia?.()
       return true
     },
   },
@@ -246,7 +252,7 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
       disabled: format.tag === 'figcaption' && !menu?.captionAllowed,
       apply: ({ chain }) => applyBodyFormat(chain, format),
     }
-  }), ...QUICK_INSERT]
+  }), ...QUICK_INSERT.filter((option) => !option.needsMedia || onPickMedia !== undefined)]
   if (!position && !menu && linkPosition === null) return null
 
   return (

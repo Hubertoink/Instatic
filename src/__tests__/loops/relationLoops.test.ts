@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { createTestDb, type TestDb } from '../helpers/createTestDb'
 import { makeModule, makePage, makeRegistry, makeSite } from '../publisher/helpers'
-import { prefetchLoopData, publishedDataRowToLoopItem } from '../../../server/publish/loopPrefetch'
+import { prefetchLoopData, publishedDataRowToEntryItem } from '../../../server/publish/loopPrefetch'
 import { prefetchRelationLoopItems } from '../../../server/publish/relationLoopPrefetch'
 import { fetchPublishedDataRowItems } from '@core/loops/sources/dataRows'
 import { entryFieldContextKey, entryScopeTables, entryScopeRepeater, resolveEntryFieldItems, type LoopItem } from '@core/loops'
@@ -100,6 +100,48 @@ describe('related entry loops', () => {
     expect(html).not.toContain('MARC')
   })
 
+  it('keeps inaccessible related rows out of entry templates and load-more slices', async () => {
+    const tree = page()
+    const site = makeSite()
+    const parent = offers[0]!
+    const closed = { tableIds: new Set(['team']), pageSlugs: new Set<string>() }
+    const slice = { items: [parent], totalItems: 3, pageNumber: 2, hasMore: true }
+    const paged = await prefetchLoopData(tree, site, fixture.db, undefined, {
+      rootNodeId: 'outer', closed, resolvedLoops: new Map([['outer', slice]]),
+    })
+    expect(paged.get('inner')?.entryItems?.get(entryFieldContextKey(parent))).toEqual([])
+    tree.rootNodeId = 'inner'
+    const loopData = await prefetchLoopData(tree, site, fixture.db, undefined, { closed, entryStack: [parent] })
+    const html = publishPage(tree, site, registry, { loopData, templateContext: { entryStack: [parent] } }).html
+    expect(html).not.toContain('marc role')
+    expect(html).not.toContain('/uploads/team.png')
+    expect(loopData.get('inner')?.items).toEqual([])
+  })
+
+  it('filters a relation to individual pages before slicing and strips access metadata', async () => {
+    const { db } = fixture
+    const id = 'page-relations'
+    const fields = [{ id: 'links', label: 'Links', type: 'relation', targetTableId: 'pages', allowMultiple: true }]
+    await db`insert into data_tables (id, name, slug, kind, fields_json, singular_label, plural_label)
+      values (${id}, ${id}, ${id}, 'data', ${JSON.stringify(fields)}, ${id}, ${id})`
+    for (const slug of ['hidden-link', 'visible-link']) {
+      const cells = { title: slug, access: { level: 'members' } }
+      const version = `${slug}-version`
+      await db`insert into data_rows (id, table_id, cells_json, slug, status)
+        values (${slug}, 'pages', ${JSON.stringify(cells)}, ${slug}, 'published')`
+      await db`insert into data_row_versions (id, row_id, version_number, cells_json, slug)
+        values (${version}, ${slug}, 1, ${JSON.stringify(cells)}, ${slug})`
+      await db`update data_rows set active_version_id = ${version} where id = ${slug}`
+    }
+    const parent = { id: 'entry', fields: { tableId: id, links: ['hidden-link', 'visible-link'] } }
+    const related = await prefetchRelationLoopItems(db, [parent], 'links', {
+      closed: { tableIds: new Set(), pageSlugs: new Set(['hidden-link']) }, limit: 1, offset: 0,
+    })
+    const items = related.get(entryFieldContextKey(parent))
+    expect(items?.map((item) => item.id)).toEqual(['visible-link'])
+    expect(items![0]!.fields).not.toHaveProperty('access')
+  })
+
   it('projects repeater select labels and media for an individual entry without changing stored cells', async () => {
     const cells = { weeklySlots: [{ id: 'thu', cells: { weekday: 'thursday-id', photo: 'photo' } }] }
     const row: PublishedDataRow = {
@@ -110,7 +152,7 @@ describe('related entry loops', () => {
       publishedByRoleSlug: null, publishedByRoleName: null,
       publishedAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z',
     }
-    const entry = await publishedDataRowToLoopItem(fixture.db, row)
+    const entry = await publishedDataRowToEntryItem(fixture.db, row, (await getDataTable(fixture.db, { branchId: 'main' }, 'offers'))!.fields)
     const slots = resolveEntryFieldItems(entry.fields.weeklySlots)
     expect(slots.items[0]?.fields).toMatchObject({ weekday: 'Thursday', photo: '/uploads/team.png' })
     expect(cells.weeklySlots[0]?.cells).toEqual({ weekday: 'thursday-id', photo: 'photo' })

@@ -17,11 +17,11 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEditorStore, selectSelectedNode } from '@site/store/store'
 import { registry } from '@core/module-engine'
 import { getAncestors, resolveProps } from '@core/page-tree'
-import { loopSourceRegistry } from '@core/loops/registry'
 import { entryScopeTables, entryScopeRepeater } from '@core/loops'
 import { listCmsDataTables } from '@core/persistence/cmsData'
 import { useAsyncResource } from '@admin/lib/useAsyncResource'
 import type { DataTable } from '@core/data/schemas'
+import { useLoopSource } from '@site/hooks/useLoopSources'
 import { buildClassTokenUsageMap, buildSelectorUsageMap, resolveSelectorUsage } from '../selectorUsage'
 import type {
   AnyModuleDefinition,
@@ -55,7 +55,6 @@ interface PropertiesPanelData {
   activeDocument: ActiveDocument | null
   activeVc: VisualComponent | null
   activePage: Page | null
-  activeBreakpointId: string | undefined
 
   // ─── Module + props ────────────────────────────────────────────────────
   definition: AnyModuleDefinition | null
@@ -180,11 +179,22 @@ export function usePropertiesPanelData(): PropertiesPanelData {
   // bindings — they resolve to the loop's iteration item via the publisher's
   // entry-stack semantics.
   const { data: bindingTables } = useAsyncResource(() => listCmsDataTables(), [])
-  const { enclosingLoopSource, enclosingLoopTableId } = resolveEnclosingLoopContext(
+  const { enclosingLoopSourceId, enclosingLoopTableId } = resolveEnclosingLoopContext(
     activePage,
     selectedNodeId,
     bindingTables ?? [],
   )
+  // Through the hook, so a plugin source that registers after this panel
+  // rendered still offers its fields.
+  const registeredSource = useLoopSource(enclosingLoopSourceId)
+  const repeater = activePage && selectedNodeId && entryScopeRepeater(activePage, selectedNodeId, bindingTables ?? [])
+  const enclosingLoopSource = repeater && registeredSource
+    ? {
+        ...registeredSource,
+        label: repeater.label,
+        fields: [...repeater.fields.map(({ id, label }) => ({ id, label })), { id: 'index', label: 'Index' }],
+      }
+    : registeredSource
   // Bindings are always available. The picker decides which sources are
   // meaningful in the current context (`currentEntry` / `parentEntry`
   // only when inside a loop or template page; page / site / route
@@ -248,7 +258,6 @@ export function usePropertiesPanelData(): PropertiesPanelData {
     activeDocument,
     activeVc,
     activePage,
-    activeBreakpointId,
 
     definition,
     resolvedPropsForBreakpoint,
@@ -309,7 +318,7 @@ function resolveOverrideKeys(
 }
 
 interface EnclosingLoopContext {
-  enclosingLoopSource: LoopEntitySource | undefined
+  enclosingLoopSourceId: string | null
   enclosingLoopTableId: string | null
 }
 
@@ -319,7 +328,7 @@ function resolveEnclosingLoopContext(
   tables: readonly DataTable[],
 ): EnclosingLoopContext {
   if (!activePage || !selectedNodeId) {
-    return { enclosingLoopSource: undefined, enclosingLoopTableId: null }
+    return { enclosingLoopSourceId: null, enclosingLoopTableId: null }
   }
 
   const ancestors = getAncestors(activePage, selectedNodeId)
@@ -330,33 +339,14 @@ function resolveEnclosingLoopContext(
     .find((a) => a.moduleId === 'base.loop')
 
   if (!enclosingLoopNode) {
-    return { enclosingLoopSource: undefined, enclosingLoopTableId: null }
+    return { enclosingLoopSourceId: null, enclosingLoopTableId: null }
   }
 
   const enclosingLoopSourceId = typeof enclosingLoopNode.props.sourceId === 'string'
     ? enclosingLoopNode.props.sourceId
     : null
-  const enclosingLoopSource = enclosingLoopSourceId
-    ? loopSourceRegistry.get(enclosingLoopSourceId)
-    : undefined
-
-  const repeater = entryScopeRepeater(activePage, selectedNodeId, tables)
-  if (repeater && enclosingLoopSource) {
-    return {
-      enclosingLoopSource: {
-        ...enclosingLoopSource,
-        label: repeater.label,
-        fields: [
-          ...repeater.fields.map((field) => ({ id: field.id, label: field.label })),
-          { id: 'index', label: 'Index' },
-        ],
-      },
-      enclosingLoopTableId: null,
-    }
-  }
-
   return {
-    enclosingLoopSource,
+    enclosingLoopSourceId,
     enclosingLoopTableId: entryScopeTables(activePage, selectedNodeId, tables)[0]?.id ??
       extractLoopTableId(enclosingLoopNode, enclosingLoopSourceId),
   }
