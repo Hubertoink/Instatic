@@ -41,6 +41,7 @@ jobs:
       - working-directory: desktop
         run: |
           bun install --frozen-lockfile
+          node node_modules/electron/install.js
           bun run typecheck
           bun run build
           bun x --no-install electron-builder --publish never

@@ -1,7 +1,7 @@
 import { app, shell } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { chmod, copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { chmod, copyFile, mkdtemp, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -143,9 +143,7 @@ export class Updates {
   }
 
   private async download(asset: Package) {
-    const base = join(app.getPath('temp'), 'instatic-workspace-updates')
-    await mkdir(base, { recursive: true })
-    const dir = await mkdtemp(join(base, 'release-'))
+    const dir = await mkdtemp(join(app.getPath('temp'), 'instatic-workspace-update-'))
     const path = join(dir, asset.name)
     try {
       const response = await fetch(asset.url, {
