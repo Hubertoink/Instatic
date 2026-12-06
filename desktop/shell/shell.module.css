@@ -158,10 +158,16 @@ body {
   margin: 0 0 24px;
   color: var(--text-bright);
 }
-.layout h2 {
+.savedHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 28px 0 10px;
+}
+.savedHeading h2 {
   font-size: var(--text-m);
   font-weight: 600;
-  margin: 28px 0 10px;
+  margin: 0;
 }
 .choices {
   display: grid;
@@ -219,6 +225,24 @@ body {
   font-size: var(--text-s);
   border-top: 1px solid var(--border);
   padding-top: 14px;
+}
+.selectionHint {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: var(--text-s);
+}
+.list[data-removing='true'] button > svg:last-child {
+  color: var(--danger-light);
+}
+.removeDetails {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.removeDetails p {
+  margin: 4px 0 0;
+}
+.removeDetails p:last-child {
+  margin-top: 12px;
 }
 .list {
   border-top: 1px solid var(--border);

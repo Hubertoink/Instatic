@@ -357,6 +357,9 @@ async function start() {
       case 'create':
         await create(payload)
         break
+      case 'remove':
+        store.remove(payload.id)
+        break
       case 'open': {
         const site = store.sites.find((s) => s.id === payload.id)
         if (site) await open(site)

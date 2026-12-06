@@ -46,6 +46,7 @@ export type Action =
   | 'connect'
   | 'create'
   | 'open'
+  | 'remove'
   | 'preview'
   | 'home'
   | 'activate'
@@ -88,15 +89,22 @@ export function library(directory: string) {
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
   }
+  function save(next: Site[]) {
+    const temp = file + '.' + randomUUID() + '.tmp'
+    writeFileSync(temp, JSON.stringify(next, null, 2), { mode: 0o600 })
+    renameSync(temp, file)
+    sites = next
+  }
+
   return {
-    sites,
+    get sites() {
+      return sites
+    },
     add(site: Site) {
-      const temp = file + '.' + randomUUID() + '.tmp'
-      writeFileSync(temp, JSON.stringify([...sites, site], null, 2), {
-        mode: 0o600,
-      })
-      renameSync(temp, file)
-      sites.push(site)
+      save([...sites, site])
+    },
+    remove(id: string) {
+      if (sites.some((site) => site.id === id)) save(sites.filter((site) => site.id !== id))
     },
   }
 }

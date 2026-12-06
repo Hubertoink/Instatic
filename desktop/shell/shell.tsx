@@ -41,6 +41,116 @@ function Icon({ name, size = 16 }: { name: keyof typeof icons; size?: number }) 
   const Glyph = icons[name]
   return <Glyph size={size} />
 }
+function SavedSites({
+  sites,
+  run,
+}: {
+  sites: Snapshot['sites']
+  run: (action: 'open' | 'remove', data: { id: string }) => Promise<boolean>
+}) {
+  const [choosing, setChoosing] = useState(false)
+  const [selected, setSelected] = useState<Snapshot['sites'][number]>()
+  const [saving, setSaving] = useState(false)
+  const confirm = useRef<HTMLDialogElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (selected) confirm.current?.showModal()
+    else confirm.current?.close()
+  }, [selected])
+
+  async function remove() {
+    if (!selected || saving) return
+    setSaving(true)
+    const ok = await run('remove', { id: selected.id })
+    setSaving(false)
+    setSelected(undefined)
+    if (ok) {
+      confirm.current?.close()
+      setChoosing(false)
+      toggle.current?.focus()
+    }
+  }
+
+  return (
+    <>
+      <div className={css.savedHeading}>
+        <h2>Gespeicherte Websites</h2>
+        {sites.length > 0 && (
+          <Button
+            ref={toggle}
+            variant="ghost"
+            size="sm"
+            tone={choosing ? 'default' : 'danger'}
+            aria-pressed={choosing}
+            onClick={() => setChoosing(!choosing)}
+          >
+            {choosing ? 'Abbrechen' : 'Entfernen'}
+          </Button>
+        )}
+      </div>
+      {sites.length === 0 ? (
+        <p className={css.empty}>Hier erscheinen deine lokalen und verbundenen Websites.</p>
+      ) : (
+        <>
+          {choosing && (
+            <p className={css.selectionHint}>
+              Wähle die Website aus, die du aus der Liste entfernen möchtest.
+            </p>
+          )}
+          <div className={css.list} data-removing={choosing}>
+            {sites.map((site) => (
+              <Button
+                variant="ghost"
+                key={site.id}
+                onClick={() => (choosing ? setSelected(site) : void run('open', { id: site.id }))}
+              >
+                <Icon name={site.kind} />
+                <div>
+                  <strong>{site.name}</strong>
+                  <small>{site.kind === 'local' ? site.folder : site.origin}</small>
+                </div>
+                <Icon name={choosing ? 'close' : 'arrow'} />
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+      <dialog
+        ref={confirm}
+        className={css.modal}
+        aria-labelledby="remove-title"
+        aria-describedby="remove-details"
+        onCancel={(event) => {
+          event.preventDefault()
+          if (!saving) setSelected(undefined)
+        }}
+      >
+        <div className={css.heading}>
+          <h2 id="remove-title">Website aus der Liste entfernen?</h2>
+        </div>
+        {selected && (
+          <div id="remove-details" className={css.removeDetails}>
+            <strong>{selected.name}</strong>
+            <p>{selected.kind === 'local' ? selected.folder : selected.origin}</p>
+            <p>
+              {selected.kind === 'local'
+                ? 'Die Projektdateien bleiben auf diesem Computer.'
+                : 'Die Website bleibt online.'}
+            </p>
+          </div>
+        )}
+        <footer>
+          <Button variant="ghost" autoFocus disabled={saving} onClick={() => setSelected(undefined)}>
+            Abbrechen
+          </Button>
+          <Button variant="destructive" busy={saving} onClick={() => void remove()}>
+            Entfernen
+          </Button>
+        </footer>
+      </dialog>
+    </>
+  )
+}
 export function Shell() {
   const [state, setState] = useState<Snapshot>({
     sites: [],
@@ -225,23 +335,7 @@ export function Shell() {
                     </i>
                   </Button>
                 </div>
-                <h2>Gespeicherte Websites</h2>
-                {state.sites.length === 0 ? (
-                  <p className={css.empty}>Hier erscheinen deine lokalen und verbundenen Websites.</p>
-                ) : (
-                  <div className={css.list}>
-                    {state.sites.map((s) => (
-                      <Button variant="ghost" key={s.id} onClick={() => void run('open', { id: s.id })}>
-                        <Icon name={s.kind} />
-                        <div>
-                          <strong>{s.name}</strong>
-                          <small>{s.kind === 'local' ? s.folder : s.origin}</small>
-                        </div>
-                        <Icon name="arrow" />
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                <SavedSites sites={state.sites} run={run} />
                 {error && (
                   <p className={css.error} role="alert">
                     {error}
