@@ -202,7 +202,7 @@ export function Shell() {
       )}
       <dialog
         ref={updatesDialog}
-        className={css.modal}
+        className={`${css.modal} ${css.updateDialog}`}
         aria-labelledby="updates-title"
         onCancel={(event) => {
           event.preventDefault()

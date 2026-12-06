@@ -295,8 +295,22 @@ body {
   background: var(--bg-surface-4);
   color: var(--text-bright);
 }
+.updateDialog {
+  background: var(--bg-surface-2);
+}
+.updateDialog .heading,
+.modal.updateDialog footer {
+  background: transparent;
+  border: 0;
+}
+.updateDialog footer:empty {
+  display: none;
+}
 .updateBody {
-  padding: 8px 16px 18px;
+  padding: 0 14px 18px;
+}
+.updateBody p {
+  margin: 0 0 4px;
 }
 .modal fieldset {
   border: 0;
