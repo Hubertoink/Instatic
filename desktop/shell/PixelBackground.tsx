@@ -4,12 +4,12 @@ import { useEffect, useRef } from 'react'
 
 /** CSS pixels for sizes, 0–1 for intensities. Speeds are time multipliers. */
 const pixelDefaults = {
-  pixelSize: 2,
+  pixelSize: 4,
   gap: 5,
   density: 0.72,
   pixelColor: '#a7b3b0',
   accentColor: '#c5f5da',
-  animationSpeed: 0.65,
+  animationSpeed: 0.8,
   twinkleIntensity: 0.65,
   waveStrength: 0.84,
   waveSpeed: 0.55,
