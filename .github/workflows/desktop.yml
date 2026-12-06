@@ -1,0 +1,77 @@
+name: Desktop packages
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            target: windows-x64
+            extension: exe
+          - runner: ubuntu-24.04
+            target: linux-x64
+            extension: AppImage
+          - runner: macos-15
+            target: darwin-arm64
+            extension: dmg
+          - runner: macos-15-intel
+            target: darwin-x64
+            extension: dmg
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run release:server-artifacts ${{ matrix.target }}
+      - working-directory: desktop
+        env:
+          # Both Mac packages use the ad-hoc identity; this job has no signing credentials.
+          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' }}
+        run: |
+          bun install --frozen-lockfile
+          node node_modules/electron/install.js
+          bun run typecheck
+          bun run build
+          bun x --no-install electron-builder --publish never
+      - name: Test the packaged app
+        shell: bash
+        working-directory: desktop
+        run: |
+          packages=(release/Instatic-Workspace-*.${{ matrix.extension }})
+          test "${#packages[@]}" -eq 1 && test -f "${packages[0]}"
+          export DESKTOP_TEST_RELEASE_ASSET="$(basename "${packages[0]}")"
+          case "$RUNNER_OS" in
+            Windows) export DESKTOP_TEST_EXE="$(cygpath -aw 'release/win-unpacked/Instatic Workspace.exe')" ;;
+            macOS)
+              export DESKTOP_TEST_EXE="$(find "$PWD/release" -path '*/Contents/MacOS/Instatic Workspace' -type f -print -quit)"
+              codesign --verify --deep --strict "${DESKTOP_TEST_EXE%/Contents/MacOS/*}"
+              ;;
+            Linux)
+              export DESKTOP_TEST_EXE="$PWD/release/linux-unpacked/instatic-workspace"
+              sudo chown root:root release/linux-unpacked/chrome-sandbox
+              sudo chmod 4755 release/linux-unpacked/chrome-sandbox
+              xvfb-run -a bun smoke.ts
+              exit
+              ;;
+          esac
+          test -n "$DESKTOP_TEST_EXE"
+          bun smoke.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: desktop/release/Instatic-Workspace-*.${{ matrix.extension }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
