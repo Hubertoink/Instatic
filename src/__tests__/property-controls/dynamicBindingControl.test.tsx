@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PropertiesPanel } from '@site/panels/PropertiesPanel/PropertiesPanel'
+import { ToggleControl } from '@site/property-controls/ToggleControl'
 import { DynamicBindingControl } from '@site/property-controls/DynamicBindingControl'
 import { clearDataMetaCache } from '@admin/shared/DataBindingPicker/cache'
 import { useEditorStore } from '@site/store/store'
@@ -131,11 +132,16 @@ describe('dynamic binding controls', () => {
         control={{ type: 'toggle', label: 'Open image in lightbox' }}
         onSet={() => {}}
         onClear={() => {}}
-      >
-        <button role="switch" aria-checked="false" onClick={() => { checked = true }}>
-          Open image in lightbox
-        </button>
-      </DynamicBindingControl>,
+        renderControl={(labelAction) => (
+          <ToggleControl
+            propKey="lightbox"
+            label="Open image in lightbox"
+            value={checked}
+            onChange={(_, value) => { checked = value }}
+            labelAction={labelAction}
+          />
+        )}
+      />,
     )
     const toggle = screen.getByRole('switch')
     const bind = screen.getByRole('button', { name: /bind open image in lightbox/i })
@@ -215,9 +221,8 @@ describe('dynamic binding controls', () => {
         control={{ type: 'image', label: 'Image' }}
         onSet={(binding) => { selectedBinding = binding }}
         onClear={() => {}}
-      >
-        <input aria-label="Image" />
-      </DynamicBindingControl>,
+        renderControl={(labelAction) => <><input aria-label="Image" />{labelAction}</>}
+      />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /bind image/i }))

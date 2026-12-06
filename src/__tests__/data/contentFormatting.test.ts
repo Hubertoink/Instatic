@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { markdownToProseMirrorDoc, proseMirrorDocToMarkdown } from '@core/markdown/markdownDocument'
-import type { JSONNode } from '@core/markdown/documentNodes'
+import type { JSONNode } from '@core/markdown/proseMirrorJson'
 import { renderMarkdownToHtml } from '@core/markdown/renderMarkdown'
-import { sanitizeRichtext } from '@core/sanitize'
+import { RICHTEXT_CONTENT_CONFIG, sanitizeRichtext } from '@core/sanitize'
 
 describe('persisted content formatting', () => {
   for (const textAlign of ['left', 'center', 'right', 'justify']) {
@@ -31,7 +31,7 @@ describe('persisted content formatting', () => {
   it('publishes an adjacent caption inside the image figure and preserves its source link', () => {
     const md = '![River](/uploads/river.jpg "lightbox")\n\n<p data-text-preset="caption">[(1)](#note) The river.</p>\n\nNext.'
     const doc = markdownToProseMirrorDoc(md)
-    const html = sanitizeRichtext(renderMarkdownToHtml(proseMirrorDocToMarkdown(doc)))
+    const html = sanitizeRichtext(renderMarkdownToHtml(proseMirrorDocToMarkdown(doc)), RICHTEXT_CONTENT_CONFIG)
     expect(html).toContain('<figure><a')
     expect(html).toContain('<figcaption class="instatic-text-caption"><a href="#note"')
     expect(html).toContain('</figcaption></figure>')
@@ -51,7 +51,7 @@ describe('persisted content formatting', () => {
   })
 
   it('retains alignment and downloads through publisher sanitization', () => {
-    const html = sanitizeRichtext(renderMarkdownToHtml('<p align="center">[File](/uploads/file.pdf "instatic:download")</p>'))
+    const html = sanitizeRichtext(renderMarkdownToHtml('<p align="center">[File](/uploads/file.pdf "instatic:download")</p>'), RICHTEXT_CONTENT_CONFIG)
     expect(html).toContain('class="instatic-content-align--center"')
     expect(html).toContain('download=""')
     expect(html).not.toContain('target="_blank"')
