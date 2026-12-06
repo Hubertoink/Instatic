@@ -32,7 +32,10 @@ export function selectedBodyFormat(selection: Selection): BodyBlockFormat | null
   if ($from.sameParent($to)) return formatAt($from)
   const formats = new Set<BodyBlockFormat | null>()
   $from.doc.nodesBetween(selection.from, selection.to, (node, pos) => {
-    if (!node.isTextblock) return formats.size < 2
+    if (formats.size > 1) return false
+    if (!node.isTextblock) return
+    // Dragging up to the start of the next paragraph selects no text in that paragraph.
+    if (pos + 1 === selection.to || pos + node.nodeSize - 1 === selection.from) return false
     formats.add(formatAt($from.doc.resolve(pos + 1)))
     return false
   })

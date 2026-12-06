@@ -60,16 +60,6 @@ test.describe('content', () => {
       await page.keyboard.type('Release notes')
       await expect(bodyEditor.locator('h2')).toHaveText('Release notes')
 
-      await page.getByRole('button', { name: 'Block options' }).click()
-      const blockMenu = page.getByRole('menu', { name: 'Block options' })
-      await expect(blockMenu.getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
-      await expect(blockMenu.getByRole('menuitemradio', { name: 'Paragraph' })).not.toBeChecked()
-      await bodyEditor.locator('h2').dblclick()
-      await page.getByTestId('content-bubble-menu').getByRole('button', { name: 'Heading 2' }).click()
-      await expect(page.getByRole('menu', { name: 'Turn into' }).getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
-      await bodyEditor.locator('h2').click()
-      await page.keyboard.press('End')
-
       await page.keyboard.press('Enter')
       await page.keyboard.type('/data')
       await page.getByTestId('content-slash-menu').getByRole('menuitem', {
@@ -90,6 +80,20 @@ test.describe('content', () => {
       const bodyEditor = page.getByTestId('content-body-editor')
       await expect(bodyEditor.locator('h2')).toHaveText('Release notes')
       await expect(bodyEditor).toContainText('{currentEntry.title}')
+    })
+
+    await test.step('identify the saved heading in both block menus', async () => {
+      const bodyEditor = page.getByTestId('content-body-editor')
+      await bodyEditor.locator('h2').click()
+      await page.getByRole('button', { name: 'Block options' }).click()
+      const blockMenu = page.getByRole('menu', { name: 'Block options' })
+      await expect(blockMenu.getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
+      await expect(blockMenu.getByRole('menuitemradio', { name: 'Paragraph' })).not.toBeChecked()
+      await bodyEditor.locator('h2').click()
+      await page.keyboard.press('Home')
+      await page.keyboard.press('Shift+End')
+      await page.getByTestId('content-bubble-menu').getByRole('button', { name: 'Heading 2' }).click()
+      await expect(page.getByRole('menu', { name: 'Turn into' }).getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
     })
   })
 
