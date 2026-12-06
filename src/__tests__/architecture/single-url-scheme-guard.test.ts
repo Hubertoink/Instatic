@@ -40,7 +40,8 @@
 
 import { describe, it, expect } from 'bun:test'
 import { readdirSync, readFileSync, statSync, existsSync } from 'fs'
-import { join, extname, relative } from 'path'
+import { join, extname } from 'path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 
 const REPO_ROOT = join(import.meta.dir, '../../../')
 
@@ -175,7 +176,7 @@ describe('URL-scheme safety is defined in exactly one module', () => {
 
     for (const root of SCAN_ROOTS) {
       for (const filePath of collectFiles(join(REPO_ROOT, root))) {
-        const rel = relative(REPO_ROOT, filePath)
+        const rel = relativeSourcePath(REPO_ROOT, filePath)
         if (ALLOWLIST.has(rel)) continue
 
         const raw = readFileSync(filePath, 'utf8')
