@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 const configDir = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig([
-  globalIgnores(['dist', '.worktrees', '.claude', '.tmp']),
+  globalIgnores(['dist', '.worktrees', '.claude', '.tmp', 'desktop/out', 'desktop/runtime', 'desktop/release']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

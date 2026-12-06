@@ -1,0 +1,61 @@
+{
+  "name": "instatic-workspace",
+  "productName": "Instatic Workspace",
+  "version": "0.1.0",
+  "description": "Desktop-Arbeitsplatz für den Instatic-Fork",
+  "author": "Instatic Workspace contributors",
+  "private": true,
+  "license": "MIT",
+  "main": "out/main.cjs",
+  "scripts": {
+    "build": "bun build.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "electron .",
+    "package": "bun build.ts && electron-builder"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "trustedDependencies": [
+    "electron"
+  ],
+  "build": {
+    "appId": "de.dashbohub.instatic.workspace",
+    "productName": "Instatic Workspace",
+    "electronDist": "node_modules/electron/dist",
+    "icon": "out/icon.png",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime",
+        "to": "cms",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools"
+    }
+  }
+}
+

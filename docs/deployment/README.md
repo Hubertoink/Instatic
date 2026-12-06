@@ -10,6 +10,7 @@ Instatic is one Bun server packaged by the root `Dockerfile`. The server reads r
 
 | Target | Use when | Database | Persistent storage | Docs |
 |---|---|---|---|---|
+| Windows desktop | Local sites and tabbed connections to self-hosted sites | SQLite per local site | Per-site directories | [desktop-workspace.md](desktop-workspace.md) |
 | Railway SQLite template | Fastest managed install for a single site | SQLite file | One Railway app volume mounted at `/app/storage` | [railway.md](railway.md) |
 | Railway Postgres template | Managed install for teams or horizontal scale later | Railway Postgres | App volume for uploads, Postgres service volume for DB | [railway.md](railway.md) |
 | Render SQLite template | Managed Docker install outside Railway | SQLite file | One Render disk mounted at `/app/storage` | [render.md](render.md) |

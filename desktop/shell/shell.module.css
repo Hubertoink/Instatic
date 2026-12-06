@@ -1,0 +1,335 @@
+:root {
+  font-size: var(--text-m);
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+}
+.app {
+  height: 100vh;
+  background: var(--bg-body);
+  color: var(--text);
+}
+.bar {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 146px 0 10px;
+  background: var(--bg-body);
+  -webkit-app-region: drag;
+}
+@supports (padding-left: env(titlebar-area-x)) {
+  .bar {
+    padding-left: max(10px, env(titlebar-area-x, 10px));
+    padding-right: max(146px, calc(100vw - env(titlebar-area-width, 100vw)));
+  }
+}
+.bar button,
+.tabs {
+  -webkit-app-region: no-drag;
+}
+.bar .icon,
+.heading .icon,
+.tab .icon {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  min-width: 0;
+  border-radius: 6px;
+  flex: none;
+  color: var(--text-muted);
+}
+.bar .icon:first-child:not(:disabled) {
+  background: var(--bg-surface);
+  color: var(--text);
+}
+.icon:disabled {
+  opacity: 0.36;
+}
+.tabs {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  background: var(--bg-surface);
+  border-radius: 6px;
+  min-width: 100px;
+  max-width: 230px;
+  height: 25px;
+}
+.tab[data-active='true'] {
+  background: var(--bg-surface-3);
+}
+.tab > button:first-child {
+  justify-content: start;
+  flex: 1;
+  padding: 0 6px 0 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 25px;
+  font-size: var(--text-s);
+}
+.tab .icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
+}
+.tab .icon svg {
+  width: 12px;
+}
+.layout {
+  height: calc(100vh - 34px);
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+}
+.layout aside {
+  padding: 24px 12px;
+  color: var(--text-muted);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-l);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin: 0 6px 22px;
+  color: var(--text);
+}
+.sidebarItem {
+  margin-top: 16px;
+  padding: 7px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 7px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  background: var(--bg-surface);
+  color: var(--text);
+}
+.sidebarItem span {
+  margin-left: auto;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.layout main {
+  overflow: auto;
+  background: var(--bg-surface);
+  border-radius: 14px 0 0 0;
+  padding: 38px clamp(24px, 4vw, 60px);
+}
+.content {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.layout h1 {
+  font-size: var(--text-5xl);
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin: 0 0 24px;
+  color: var(--text-bright);
+}
+.layout h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+  margin: 28px 0 10px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.choices button {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  justify-content: normal;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: 16px;
+  background: var(--bg-surface-2);
+  border-radius: 10px;
+  border: 1px solid var(--border-muted);
+}
+.choices button:hover,
+.list button:hover {
+  background: var(--bg-surface-3);
+}
+.choices button > svg {
+  grid-column: 1;
+  grid-row: 1/3;
+  color: var(--text-muted);
+}
+.choices strong {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: var(--text-m);
+  font-weight: 580;
+}
+.choices small {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: left;
+}
+.choices i {
+  grid-column: 3;
+  grid-row: 1/3;
+  color: var(--text-subtle);
+}
+.choices small,
+.list small {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.empty {
+  color: var(--text-muted);
+  font-size: var(--text-s);
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.list {
+  border-top: 1px solid var(--border);
+}
+.list button {
+  width: 100%;
+  height: auto;
+  justify-content: start;
+  gap: 13px;
+  border-radius: 0;
+  text-align: left;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--border-muted);
+}
+.list button > svg {
+  color: var(--text-muted);
+}
+.list div {
+  flex: 1;
+  min-width: 0;
+}
+.list strong,
+.list small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal {
+  margin: auto;
+  width: min(528px, 95vw);
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0;
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: 0 18px 56px #0008;
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.66);
+}
+.heading,
+.modal footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface-2);
+  padding: 10px 14px;
+}
+.heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-muted);
+}
+.heading h2 {
+  font-size: var(--text-l);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 16px 14px;
+}
+.switcher button {
+  background: var(--bg-surface-2);
+  height: 40px;
+  border-radius: 9px;
+  color: var(--text-muted);
+}
+.switcher button[aria-pressed='true'] {
+  background: var(--bg-surface-4);
+  color: var(--text-bright);
+}
+.modal fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0 16px 12px;
+}
+.modal label,
+.folder {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-s);
+  color: var(--text-muted);
+  margin: 10px 0;
+}
+.modal input {
+  min-width: 0;
+  width: 100%;
+}
+.modal h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  color: var(--text);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.modal h3::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.folder {
+  grid-template-columns: 126px minmax(0, 1fr) auto;
+}
+.folder span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.modal p {
+  font-size: var(--text-s);
+  color: var(--text-muted);
+}
+.modal footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-muted);
+}
+.modal .error,
+.error {
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
+}
+.modal .error {
+  margin: 8px 16px;
+}

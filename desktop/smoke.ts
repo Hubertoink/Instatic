@@ -1,0 +1,147 @@
+// Exercise a disposable profile and a real fork server. Both stay under the OS temp folder.
+import { _electron as electron, expect } from '@playwright/test'
+import { mkdtemp, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+
+const scratch = await mkdtemp(join(tmpdir(), 'instatic-workspace-'))
+const sites = join(scratch, 'sites')
+await mkdir(sites)
+const packaged = process.env.DESKTOP_TEST_EXE
+const executablePath =
+  packaged ||
+  join(
+    import.meta.dir,
+    'node_modules/electron/dist',
+    process.platform === 'win32'
+      ? 'electron.exe'
+      : process.platform === 'darwin'
+        ? 'Electron.app/Contents/MacOS/Electron'
+        : 'electron',
+  )
+function launch() {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env))
+    if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE') env[key] = value
+  return electron.launch({
+    executablePath,
+    env,
+    args: [...(packaged ? [] : [import.meta.dir]), '--user-data-dir=' + join(scratch, 'profile')],
+    timeout: 60000,
+  })
+}
+const password = randomBytes(20).toString('hex')
+const email = 'owner@example.invalid'
+let app = await launch()
+try {
+  const page = await app.firstWindow()
+  await expect(page.getByRole('heading', { name: 'Meine Websites' })).toBeVisible()
+  const shots = process.env.DESKTOP_TEST_SCREENSHOTS
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-workspace.png') })
+  await page.getByRole('button', { name: 'Lokale Website erstellen' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  const bounds = await page.getByRole('dialog').boundingBox()
+  if (!bounds || bounds.x < 1 || bounds.y < 1)
+    throw Error('Einrichtungsdialog muss im Fenster zentriert sein.')
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-setup.png') })
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, sites)
+  await page.getByRole('button', { name: 'Ändern' }).click()
+  await page.getByLabel('Website-Name').fill('Desktop-Test')
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort').fill(password)
+  await page.getByRole('button', { name: 'Website erstellen', exact: true }).click()
+  const state = () => page.evaluate(() => window.workspace.run('state'))
+  await expect.poll(async () => (await state()).active, { timeout: 75000 }).not.toBe('')
+  const site = (await state()).sites[0]
+  if (site.kind !== 'local') throw Error('Lokale Website fehlt.')
+  const origin = 'http://127.0.0.1:' + site.port
+  const loggedIn = () =>
+    app.evaluate(
+      async ({ session }, { id, origin }) => {
+        const response = await session
+          .fromPartition('persist:site-' + id)
+          .fetch(origin + '/admin/api/cms/pages')
+        return response.status
+      },
+      { id: site.id, origin },
+    )
+  await expect.poll(loggedIn).toBe(200)
+  await page.getByRole('button', { name: 'Website in neuem Vorschau-Tab öffnen' }).click()
+  await expect.poll(async () => (await state()).tabs.length).toBe(2)
+  await page.getByRole('button', { name: 'Meine Websites', exact: true }).click()
+  await page.getByRole('button', { name: 'Website verbinden' }).click()
+  await page.getByLabel('Website-URL').fill(origin)
+  await page.getByRole('button', { name: 'Verbinden', exact: true }).click()
+  await expect.poll(async () => (await state()).sites.length).toBe(2)
+  const remote = (await state()).sites.find((s) => s.kind === 'remote')!
+  // The remote connection has a fresh login, even though its origin equals the local editor's origin.
+  await expect
+    .poll(() =>
+      app.evaluate(
+        async ({ session }, { id, origin }) =>
+          (await session.fromPartition('persist:site-' + id).fetch(origin + '/admin/api/cms/pages')).status,
+        { id: remote.id, origin },
+      ),
+    )
+    .toBe(401)
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ session, webContents }, id) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find((w) => w.session === session.fromPartition('persist:site-' + id))
+        return wc?.executeJavaScript('Boolean(document.querySelector("input[type=password]"))')
+      }, remote.id),
+    )
+    .toBe(true)
+  await app.evaluate(
+    async ({ session, webContents }, { id, email, password }) => {
+      const wc = webContents
+        .getAllWebContents()
+        .find((w) => w.session === session.fromPartition('persist:site-' + id))!
+      await wc.executeJavaScript('document.querySelector("input[type=email]").focus()')
+      await wc.insertText(email)
+      await wc.executeJavaScript('document.querySelector("input[type=password]").focus()')
+      await wc.insertText(password)
+      await wc.executeJavaScript('document.querySelector("button[type=submit]").click()')
+    },
+    { id: remote.id, email, password },
+  )
+  await expect
+    .poll(() =>
+      app.evaluate(
+        async ({ session }, { id, origin }) =>
+          (await session.fromPartition('persist:site-' + id).fetch(origin + '/admin/api/cms/pages')).status,
+        { id: remote.id, origin },
+      ),
+    )
+    .toBe(200)
+  await app.close()
+  await expect
+    .poll(async () => {
+      try {
+        return (await fetch(origin + '/health', { signal: AbortSignal.timeout(900) })).ok
+      } catch {
+        return false
+      }
+    })
+    .toBe(false)
+  app = await launch()
+  const next = await app.firstWindow()
+  await next.getByRole('button', { name: /Desktop-Test/ }).click()
+  await expect
+    .poll(
+      () =>
+        fetch(origin + '/admin/api/cms/setup/status')
+          .then((r) => r.json())
+          .catch(() => null),
+      { timeout: 60000 },
+    )
+    .toMatchObject({ needsSetup: false })
+  console.log('Passed: local setup and login, preview tab, isolated URL login, shutdown and reopen.')
+} finally {
+  await app.close()
+}

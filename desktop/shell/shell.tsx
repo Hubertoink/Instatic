@@ -1,0 +1,294 @@
+import React, { useEffect, useRef, useState } from 'react'
+import '../../src/styles/globals.css'
+import { Button } from '@ui/components/Button'
+import { Input } from '@ui/components/Input'
+import logo from '../../public/favicon.svg?inline'
+import type { Action, DesktopApi, Snapshot } from '../model'
+import { MIN_PASSWORD_LENGTH } from '../../src/core/utils/passwordPolicy'
+import css from './shell.module.css'
+
+declare global {
+  interface Window {
+    workspace: DesktopApi
+  }
+}
+
+import { DashboardSolidIcon } from 'pixel-art-icons/icons/dashboard-solid'
+import { ArrowLeftIcon } from 'pixel-art-icons/icons/arrow-left'
+import { ArrowRightIcon } from 'pixel-art-icons/icons/arrow-right'
+import { ReloadIcon } from 'pixel-art-icons/icons/reload'
+import { PlusIcon } from 'pixel-art-icons/icons/plus'
+import { CloseIcon } from 'pixel-art-icons/icons/close'
+import { MonitorSolidIcon } from 'pixel-art-icons/icons/monitor-solid'
+import { GlobeSolidIcon } from 'pixel-art-icons/icons/globe-solid'
+import { Grid2x22SolidIcon } from 'pixel-art-icons/icons/grid-2x2-2-solid'
+import { ChevronRightIcon } from 'pixel-art-icons/icons/chevron-right'
+
+const icons = {
+  home: DashboardSolidIcon,
+  back: ArrowLeftIcon,
+  next: ArrowRightIcon,
+  reload: ReloadIcon,
+  plus: PlusIcon,
+  close: CloseIcon,
+  local: MonitorSolidIcon,
+  remote: GlobeSolidIcon,
+  library: Grid2x22SolidIcon,
+  arrow: ChevronRightIcon,
+}
+function Icon({ name, size = 16 }: { name: keyof typeof icons; size?: number }) {
+  const Glyph = icons[name]
+  return <Glyph size={size} />
+}
+export function Shell() {
+  const [state, setState] = useState<Snapshot>({ sites: [], tabs: [], active: '', folder: '' })
+  const [mode, setMode] = useState<'local' | 'remote'>('local')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const modal = useRef<HTMLDialogElement>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  useEffect(() => {
+    if (dialogOpen) modal.current?.showModal()
+    else modal.current?.close()
+  }, [dialogOpen])
+  useEffect(() => {
+    const off = window.workspace.listen(setState)
+    const stop = window.workspace.onError(setError)
+    void window.workspace
+      .run('state')
+      .then(setState)
+      .catch((e) => setError(String(e)))
+    return () => {
+      off()
+      stop()
+    }
+  }, [])
+  const active = state.tabs.find((tab) => tab.id === state.active)
+  async function run(action: Action, data?: Record<string, string>) {
+    setError('')
+    try {
+      setState(await window.workspace.run(action, data))
+      return true
+    } catch (e) {
+      setError(
+        (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method .*?Error: /, ''),
+      )
+      return false
+    }
+  }
+  async function setup(which: 'local' | 'remote') {
+    await run('home')
+    setMode(which)
+    setDialogOpen(true)
+  }
+  function tabButton(name: keyof typeof icons, label: string, onClick: () => void, disabled = false) {
+    return (
+      <Button
+        variant="ghost"
+        type="button"
+        className={css.icon}
+        title={label}
+        aria-label={label}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        <Icon name={name} />
+      </Button>
+    )
+  }
+  return (
+    <div className={css.app}>
+      <header className={css.bar}>
+        {tabButton('home', 'Meine Websites', () => void run('home'))}
+        {tabButton('back', 'Zurück', () => void run('back'), !active?.back)}
+        {tabButton('next', 'Vorwärts', () => void run('forward'), !active?.forward)}
+        {tabButton('reload', 'Neu laden', () => void run('reload'), !active)}
+        {tabButton('local', 'Website in neuem Vorschau-Tab öffnen', () => void run('preview'), !active)}
+        <div className={css.tabs}>
+          {state.tabs.map((t) => (
+            <div key={t.id} className={css.tab} data-active={t.id === state.active}>
+              <Button variant="ghost" onClick={() => void run('activate', { id: t.id })} title={t.url}>
+                {t.title}
+              </Button>
+              {tabButton('close', 'Tab schließen: ' + t.title, () => void run('close', { id: t.id }))}
+            </div>
+          ))}
+        </div>
+        {tabButton('plus', 'Neue Website oder Verbindung', () => void setup('local'))}
+      </header>
+      {!active && (
+        <div className={css.layout}>
+          <aside>
+            <div className={css.brand}>
+              <img src={logo} alt="" width={20} height={20} />
+              <span>Instatic Workspace</span>
+            </div>
+            <Button variant="secondary" shape="pill" fullWidth onClick={() => void setup('local')}>
+              <Icon name="plus" />
+              Neue Website
+            </Button>
+            <div className={css.sidebarItem}>
+              <Icon name="library" />
+              Meine Websites <span>{state.sites.length}</span>
+            </div>
+          </aside>
+          <main>
+            <div className={css.content}>
+              <h1>Meine Websites</h1>
+              <div className={css.choices}>
+                <Button variant="ghost" onClick={() => void setup('local')}>
+                  <Icon name="local" size={20} />
+                  <strong>Lokale Website erstellen</strong>
+                  <small>Auf diesem Computer bearbeiten.</small>
+                  <i>
+                    <Icon name="arrow" />
+                  </i>
+                </Button>
+                <Button variant="ghost" onClick={() => void setup('remote')}>
+                  <Icon name="remote" size={20} />
+                  <strong>Website verbinden</strong>
+                  <small>Mit URL und Instatic-Konto öffnen.</small>
+                  <i>
+                    <Icon name="arrow" />
+                  </i>
+                </Button>
+              </div>
+              <h2>Gespeicherte Websites</h2>
+              {state.sites.length === 0 ? (
+                <p className={css.empty}>Hier erscheinen deine lokalen und verbundenen Websites.</p>
+              ) : (
+                <div className={css.list}>
+                  {state.sites.map((s) => (
+                    <Button variant="ghost" key={s.id} onClick={() => void run('open', { id: s.id })}>
+                      <Icon name={s.kind} />
+                      <div>
+                        <strong>{s.name}</strong>
+                        <small>{s.kind === 'local' ? s.folder : s.origin}</small>
+                      </div>
+                      <Icon name="arrow" />
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {error && (
+                <p className={css.error} role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
+          </main>
+        </div>
+      )}
+      <dialog
+        ref={modal}
+        onCancel={(e) => {
+          if (busy) e.preventDefault()
+          else setDialogOpen(false)
+        }}
+        className={css.modal}
+      >
+        <form
+          key={mode}
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (busy) return
+            const data = Object.fromEntries(
+              [...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]),
+            )
+            setBusy(true)
+            const ok = await run(mode === 'local' ? 'create' : 'connect', data)
+            setBusy(false)
+            if (ok) setDialogOpen(false)
+          }}
+        >
+          <div className={css.heading}>
+            <h2>Neue Website</h2>
+            {tabButton('close', 'Dialog schließen', () => setDialogOpen(false), busy)}
+          </div>
+          <div className={css.switcher}>
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={busy}
+              aria-pressed={mode === 'local'}
+              onClick={() => {
+                setMode('local')
+                setError('')
+              }}
+            >
+              <Icon name="local" />
+              Auf diesem Computer
+            </Button>
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={busy}
+              aria-pressed={mode === 'remote'}
+              onClick={() => {
+                setMode('remote')
+                setError('')
+              }}
+            >
+              <Icon name="remote" />
+              Per URL verbinden
+            </Button>
+          </div>
+          <fieldset disabled={busy}>
+            {mode === 'local' ? (
+              <>
+                <label>
+                  Website-Name
+                  <Input name="name" required maxLength={100} placeholder="Meine Website" autoFocus />
+                </label>
+                <div className={css.folder}>
+                  <span>Speicherort</span>
+                  <span title={state.folder}>{state.folder}</span>
+                  <Button variant="ghost" type="button" onClick={() => void run('folder')}>
+                    Ändern …
+                  </Button>
+                </div>
+                <h3>Dein Admin-Konto</h3>
+                <label>
+                  E-Mail
+                  <Input type="email" name="email" autoComplete="email" required />
+                </label>
+                <label>
+                  Passwort
+                  <Input
+                    type="password"
+                    name="password"
+                    minLength={MIN_PASSWORD_LENGTH}
+                    placeholder={'Mindestens ' + MIN_PASSWORD_LENGTH + ' Zeichen'}
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label>
+                  Website-URL
+                  <Input name="url" required placeholder="https://deine-website.de" autoFocus />
+                </label>
+                <p>Du meldest dich anschließend direkt bei deiner Instatic-Website an.</p>
+              </>
+            )}
+          </fieldset>
+          {error && (
+            <p className={css.error} role="alert">
+              {error}
+            </p>
+          )}
+          <footer>
+            <Button variant="ghost" type="button" disabled={busy} onClick={() => setDialogOpen(false)}>
+              Abbrechen
+            </Button>
+            <Button variant="primary" type="submit" disabled={busy}>
+              {busy ? 'Wird geöffnet …' : mode === 'local' ? 'Website erstellen' : 'Verbinden'}
+            </Button>
+          </footer>
+        </form>
+      </dialog>
+    </div>
+  )
+}
