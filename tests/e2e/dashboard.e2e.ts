@@ -91,8 +91,17 @@ test.describe('dashboard', () => {
       await expectLoaded(plugins)
 
       const domain = await expectWidget(page, 'domain', 'Domain')
-      await expect(domain).toContainText('instatic.com')
-      await expect(domain).toContainText('HTTPS')
+      await expectLoaded(domain)
+      const response = await page.request.get('/admin/api/cms/dashboard/domain')
+      expect(response.ok()).toBe(true)
+      const { publicOrigin } = await response.json()
+      if (publicOrigin === null) {
+        await expect(domain).toContainText('Public URL not configured.')
+      } else {
+        const url = new URL(publicOrigin)
+        await expect(domain.getByText(url.host, { exact: true })).toBeVisible()
+        await expect(domain).toContainText(url.protocol === 'https:' ? 'HTTPS configured' : 'Configured public URL')
+      }
     })
 
     await test.step('mobile dashboard remains contained', async () => {
