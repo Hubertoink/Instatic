@@ -20,6 +20,7 @@ import { DataBindingPicker } from '@admin/shared/DataBindingPicker'
 import { bindingToToken } from '@core/templates/tokenInterpolation'
 import { MediaExplorerPanel } from '@site/panels/MediaExplorerPanel'
 import type { CanvasNotchAction } from '@site/canvas/CanvasNotch'
+import { TextPresetProvider } from './components/TextPresetProvider'
 import { ContentDocumentCanvas } from './components/ContentDocumentCanvas/ContentDocumentCanvas'
 import { NewTableDialog } from '@admin/pages/data/components/NewTableDialog/NewTableDialog'
 import { ContentExplorerPanel } from './components/ContentExplorerPanel/ContentExplorerPanel'
@@ -534,6 +535,7 @@ export function ContentPage() {
           />
         )}
         contentCanvas={(
+          <TextPresetProvider onError={workspace.setError}>
           <ContentDocumentCanvas
             ref={bodyEditorRef}
             selectedEntry={workspace.selectedEntry}
@@ -555,6 +557,7 @@ export function ContentPage() {
             onInsertDataToken={() => setTokenPickerOpen(true)}
             onCreateEntry={() => void handleCreateEntry()}
           />
+          </TextPresetProvider>
         )}
         contentRightPanel={workspace.selectedEntry ? (
           <ContentSettingsPanel

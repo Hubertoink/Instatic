@@ -8,11 +8,15 @@
  * `createGroup`).
  */
 
+import { nanoid } from 'nanoid'
+import { nextRuleOrder } from '../../styleRule/helpers'
 import type { SiteDocument } from '@core/page-tree'
 import type { FrameworkTypographyGroup } from '@core/framework-schema'
 import {
   buildDefaultTypographyGroup,
   makeFreshTypographyGroup,
+  presetRule,
+  presetSelector,
   nextTypographyTabValues,
 } from '@core/framework'
 import { createScaleGroupActions } from './scaleGroups'
@@ -49,6 +53,7 @@ export function applyTypographyGroupPatchPreview(
 
 type FrameworkTypographyActions = Pick<
   SiteSlice,
+  | 'saveTextPreset'
   | 'toggleFrameworkTypographyDisabled'
   | 'createFrameworkTypographyGroup'
   | 'updateFrameworkTypographyGroup'
@@ -70,6 +75,31 @@ export function createFrameworkTypographyActions(
   })
 
   return {
+    saveTextPreset(preset, patch) {
+      const current = helpers.get().site
+      if (!current) return
+      const existing = presetRule(current, preset)
+      const ruleId = existing?.id ?? nanoid()
+      helpers.mutateSite(site => {
+        const now = Date.now()
+        const rule = site.styleRules[ruleId] ??= {
+          id: ruleId, name: preset.label, kind: 'ambient', selector: presetSelector(preset),
+          order: nextRuleOrder(site.styleRules), styles: {}, contextStyles: {}, createdAt: now, updatedAt: now,
+        }
+        for (const [key, value] of Object.entries(patch)) {
+          if (value) rule.styles[key] = value
+          else delete rule.styles[key]
+        }
+        rule.updatedAt = now
+        const framework = site.settings.framework ??= { colors: { tokens: [] } }
+        const typography = framework.typography ??= { groups: [] }
+        const presets = typography.textPresets ??= []
+        const index = presets.findIndex(p => p.id === preset.id)
+        const entry = { ...preset, ruleId }
+        if (index < 0) presets.push(entry)
+        else presets[index] = entry
+      })
+    },
     toggleFrameworkTypographyDisabled: inner.toggleDisabled,
     createFrameworkTypographyGroup: inner.createGroup,
     updateFrameworkTypographyGroup: inner.updateGroup,

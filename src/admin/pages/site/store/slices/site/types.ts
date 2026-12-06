@@ -8,7 +8,7 @@
 
 import type { StoreApi } from 'zustand'
 import type { Draft } from 'mutative'
-import type { FrameworkColorToken, FrameworkColorUtilityType, FrameworkPreferencesSettings, FrameworkScaleManualSize, FrameworkScaleMode, FrameworkSpacingClassGenerator, FrameworkSpacingGroup, FrameworkTypographyClassGenerator, FrameworkTypographyGroup } from '@core/framework-schema'
+import type { FrameworkColorToken, FrameworkColorUtilityType, FrameworkPreferencesSettings, FrameworkScaleManualSize, FrameworkScaleMode, FrameworkSpacingClassGenerator, FrameworkSpacingGroup, FrameworkTypographyClassGenerator, FrameworkTypographyGroup, TextPreset } from '@core/framework-schema'
 import type {
   DecorativeSiteExplorerSectionId,
   DynamicPropBinding,
@@ -263,6 +263,7 @@ export interface SiteSlice {
   updateFrameworkPreferences: (patch: Partial<FrameworkPreferencesSettings>) => void
 
   // Framework typography mutations
+  saveTextPreset: (preset: TextPreset, styles: Record<string, string>) => void
   toggleFrameworkTypographyDisabled: () => void
   createFrameworkTypographyGroup: () => FrameworkTypographyGroup
   updateFrameworkTypographyGroup: (groupId: string, patch: UpdateFrameworkTypographyGroupPatch) => void

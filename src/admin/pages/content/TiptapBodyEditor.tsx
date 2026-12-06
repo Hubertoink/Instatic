@@ -34,6 +34,7 @@ import {
   proseMirrorDocToMarkdown,
 } from '@core/markdown/markdownDocument'
 import { MediaNode, type MediaAttributes } from './nodes/MediaNode'
+import { TextPresetAttribute } from '@content/nodes/TextPresetAttribute'
 import { ContentLinkAttributes } from './nodes/ContentLinkAttributes'
 import { MediaUploadPlaceholder } from './nodes/MediaUploadPlaceholder'
 import { useEditorMediaDrop } from './hooks/useEditorMediaDrop'
@@ -128,6 +129,7 @@ export function TiptapBodyEditor({
     immediatelyRender: false,
     editable: !readOnly,
     extensions: [
+      TextPresetAttribute,
       ContentLinkAttributes,
       StarterKit.configure({
         heading: { levels: [2, 3, 4] },

@@ -113,7 +113,7 @@ function tokenToBlockNode(token: Token): JSONNode | JSONNode[] | null {
       const block = token as Tokens.Generic
       return {
         type: block.tag === 'p' ? 'paragraph' : 'heading',
-        attrs: { ...(block.tag === 'p' ? {} : { level: Number(block.tag.slice(1)) }), textAlign: block.alignment },
+        attrs: { ...(block.tag === 'p' ? {} : { level: Number(block.tag.slice(1)) }), ...(block.alignment ? { textAlign: block.alignment } : {}), ...(block.preset ? { textPreset: block.preset } : {}) },
         content: inlineTokensToNodes(block.tokens ?? [], []),
       }
     }
@@ -485,10 +485,10 @@ function blockNodesToMarkdown(nodes: JSONNode[]): string {
 function blockNodeToMarkdown(node: JSONNode): string {
   switch (node.type) {
     case 'paragraph':
-      return serializeAlignedBlock('p', node.attrs?.textAlign, inlineToMarkdown(node.content ?? [])) ?? inlineToMarkdown(node.content ?? [])
+      return serializeAlignedBlock('p', node.attrs?.textAlign, inlineToMarkdown(node.content ?? []), node.attrs?.textPreset) ?? inlineToMarkdown(node.content ?? [])
     case 'heading': {
       const level = clampHeadingLevel(numberAttr(node, 'level', 2))
-      return serializeAlignedBlock(`h${level}`, node.attrs?.textAlign, inlineToMarkdown(node.content ?? [])) ?? `${'#'.repeat(level)} ${inlineToMarkdown(node.content ?? [])}`
+      return serializeAlignedBlock(`h${level}`, node.attrs?.textAlign, inlineToMarkdown(node.content ?? []), node.attrs?.textPreset) ?? `${'#'.repeat(level)} ${inlineToMarkdown(node.content ?? [])}`
     }
     case 'blockquote':
       return blockNodesToMarkdown(node.content ?? [])
