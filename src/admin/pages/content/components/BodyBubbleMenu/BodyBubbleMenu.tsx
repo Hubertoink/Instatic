@@ -306,6 +306,7 @@ export function BodyBubbleMenu({ editor, iframeEl }: BodyBubbleMenuProps) {
           width={160}
           minWidth={160}
           zIndex={10001}
+          maxHeight={440}
           ariaLabel="Turn into"
           onClose={() => setTypeMenuRect(null)}
         >

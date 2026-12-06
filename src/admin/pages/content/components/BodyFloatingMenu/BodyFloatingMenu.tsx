@@ -295,6 +295,7 @@ export function BodyFloatingMenu({ editor, onPickMedia, iframeEl }: BodyFloating
           width={220}
           minWidth={220}
           zIndex={10001}
+          maxHeight={520}
           ariaLabel="Block options"
           onClose={() => setMenu(null)}
         >

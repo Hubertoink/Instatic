@@ -135,6 +135,8 @@ test.describe('content', () => {
       const blockMenu = page.getByRole('menu', { name: 'Block options' })
       await expect(blockMenu.getByRole('menuitemradio', { name: 'Heading 2' })).toBeChecked()
       await expect(blockMenu.getByRole('menuitemradio', { name: 'Paragraph' })).not.toBeChecked()
+      await blockMenu.getByRole('menuitemradio', { name: 'Heading 2' }).press('Escape')
+      await expect(blockMenu).toBeHidden()
       await bodyEditor.locator('h2').click()
       await page.keyboard.press('Home')
       await page.keyboard.press('Shift+End')
