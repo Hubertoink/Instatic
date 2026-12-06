@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import '../../src/styles/globals.css'
 import { Button } from '@ui/components/Button'
 import { Input } from '@ui/components/Input'
+import { PixelBackground } from './PixelBackground'
 import logo from '../../public/favicon.svg?inline'
 import type { Action, DesktopApi, Snapshot } from '../model'
 import { MIN_PASSWORD_LENGTH } from '../../src/core/utils/passwordPolicy'
@@ -132,51 +133,54 @@ export function Shell() {
               Meine Websites <span>{state.sites.length}</span>
             </div>
           </aside>
-          <main>
-            <div className={css.content}>
-              <h1>Meine Websites</h1>
-              <div className={css.choices}>
-                <Button variant="ghost" onClick={() => void setup('local')}>
-                  <Icon name="local" size={20} />
-                  <strong>Lokale Website erstellen</strong>
-                  <small>Auf diesem Computer bearbeiten.</small>
-                  <i>
-                    <Icon name="arrow" />
-                  </i>
-                </Button>
-                <Button variant="ghost" onClick={() => void setup('remote')}>
-                  <Icon name="remote" size={20} />
-                  <strong>Website verbinden</strong>
-                  <small>Mit URL und Instatic-Konto öffnen.</small>
-                  <i>
-                    <Icon name="arrow" />
-                  </i>
-                </Button>
-              </div>
-              <h2>Gespeicherte Websites</h2>
-              {state.sites.length === 0 ? (
-                <p className={css.empty}>Hier erscheinen deine lokalen und verbundenen Websites.</p>
-              ) : (
-                <div className={css.list}>
-                  {state.sites.map((s) => (
-                    <Button variant="ghost" key={s.id} onClick={() => void run('open', { id: s.id })}>
-                      <Icon name={s.kind} />
-                      <div>
-                        <strong>{s.name}</strong>
-                        <small>{s.kind === 'local' ? s.folder : s.origin}</small>
-                      </div>
+          <div className={css.sitePane}>
+            <PixelBackground className={css.pixelField} />
+            <main>
+              <div className={css.content}>
+                <h1>Meine Websites</h1>
+                <div className={css.choices}>
+                  <Button variant="ghost" onClick={() => void setup('local')}>
+                    <Icon name="local" size={20} />
+                    <strong>Lokale Website erstellen</strong>
+                    <small>Auf diesem Computer bearbeiten.</small>
+                    <i>
                       <Icon name="arrow" />
-                    </Button>
-                  ))}
+                    </i>
+                  </Button>
+                  <Button variant="ghost" onClick={() => void setup('remote')}>
+                    <Icon name="remote" size={20} />
+                    <strong>Website verbinden</strong>
+                    <small>Mit URL und Instatic-Konto öffnen.</small>
+                    <i>
+                      <Icon name="arrow" />
+                    </i>
+                  </Button>
                 </div>
-              )}
-              {error && (
-                <p className={css.error} role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
-          </main>
+                <h2>Gespeicherte Websites</h2>
+                {state.sites.length === 0 ? (
+                  <p className={css.empty}>Hier erscheinen deine lokalen und verbundenen Websites.</p>
+                ) : (
+                  <div className={css.list}>
+                    {state.sites.map((s) => (
+                      <Button variant="ghost" key={s.id} onClick={() => void run('open', { id: s.id })}>
+                        <Icon name={s.kind} />
+                        <div>
+                          <strong>{s.name}</strong>
+                          <small>{s.kind === 'local' ? s.folder : s.origin}</small>
+                        </div>
+                        <Icon name="arrow" />
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                {error && (
+                  <p className={css.error} role="alert">
+                    {error}
+                  </p>
+                )}
+              </div>
+            </main>
+          </div>
         </div>
       )}
       <dialog

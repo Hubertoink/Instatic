@@ -1,7 +1,7 @@
 {
   "name": "instatic-workspace",
   "productName": "Instatic Workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Desktop-Arbeitsplatz für den Instatic-Fork",
   "author": "Instatic Workspace contributors",
   "private": true,
@@ -30,6 +30,7 @@
     },
     "files": [
       "out/**/*",
+      "licenses/Toolcraft.md",
       "package.json"
     ],
     "extraResources": [

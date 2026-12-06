@@ -4,6 +4,8 @@ The desktop shell opens self-hosted Instatic instances in tabs and runs the fork
 
 ## Use
 
+The website library renders the Toolcraft Pixel Field behind its controls. Reduced-motion mode shows a still frame. Opening a site tab releases the canvas.
+
 - Choose **Website verbinden**, enter the site's HTTPS address and sign in on its ordinary Instatic login screen. HTTP is available for loopback addresses.
 - Choose **Lokale Website erstellen**, name the site, choose its parent folder and create the owner account. The application opens the editor after setup. Each site has its own subfolder, SQLite database, uploads and instance key.
 - The toolbar opens the library, switches between tabs, navigates history and opens the public preview of a site in another tab. The library retains sites between launches. Each site gets its own persistent browser session.

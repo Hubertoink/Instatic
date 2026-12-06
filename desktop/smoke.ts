@@ -37,6 +37,19 @@ let app = await launch()
 try {
   const page = await app.firstWindow()
   await expect(page.getByRole('heading', { name: 'Meine Websites' })).toBeVisible()
+  const field = page.locator('canvas[aria-hidden="true"]')
+  const pixels = () => field.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const firstFrame = await pixels()
+  await expect.poll(async () => (await pixels()) !== firstFrame).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+  const stillFrame = await pixels()
+  await page.waitForTimeout(150)
+  if ((await pixels()) !== stillFrame) throw Error('Pixel Field muss bei reduzierter Bewegung stillstehen.')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const shots = process.env.DESKTOP_TEST_SCREENSHOTS
   if (shots) await page.screenshot({ path: join(shots, 'desktop-workspace.png') })
   await page.getByRole('button', { name: 'Lokale Website erstellen' }).click()
@@ -55,6 +68,7 @@ try {
   await page.getByRole('button', { name: 'Website erstellen', exact: true }).click()
   const state = () => page.evaluate(() => window.workspace.run('state'))
   await expect.poll(async () => (await state()).active, { timeout: 75000 }).not.toBe('')
+  await expect(field).toHaveCount(0)
   const site = (await state()).sites[0]
   if (site.kind !== 'local') throw Error('Lokale Website fehlt.')
   const origin = 'http://127.0.0.1:' + site.port
