@@ -74,8 +74,15 @@ jobs:
       - name: Test
         run: bun test
 
-# NOTE: The Playwright E2E suite is intentionally NOT run in CI yet. As
-# configured (`workers: 1`, fully serial, 156 tests) it takes ~45-60 min and is
-# timeout-fragile against the un-optimized dev server, so it cannot gate PRs
-# reliably today. Run it locally with `bun run test:e2e`. It will be reintroduced
-# as its own workflow once the suite is sharded/parallelized and stabilized.
+  publish-smoke:
+    name: Publish a post (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PUBLIC_ORIGIN: http://127.0.0.1:5174
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --project=e2e --no-deps tests/e2e/content.e2e.ts --grep @publish-smoke

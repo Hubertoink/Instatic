@@ -1,21 +1,13 @@
-/**
- * UsageTablePanel — the shared scaffolding behind the audit tables (by model,
- * by user, by surface). These tests pin the behaviour the four-panel
- * de-duplication had to preserve: a titled header with a hint, numeric columns
- * rendered through the real formatNumber/formatCost helpers, and a single
- * colSpan-spanning empty row when there are no rows.
- */
 import { afterEach, describe, expect, it } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { UsageTablePanel, type UsageTableColumn } from '@admin/pages/ai/tabs/UsageTablePanel'
-import { formatCost, formatNumber } from '@admin/ai/usageFormat'
 
-type Row = { id: string; label: string; chatCount: number; costUsd: number }
+type Row = { id: string; label: string; chatCount: number; spend: string }
 
 const COLUMNS: ReadonlyArray<UsageTableColumn<Row>> = [
   { header: 'Label', cell: (row) => row.label },
-  { header: 'Chats', numeric: true, cell: (row) => formatNumber(row.chatCount) },
-  { header: 'Spend', numeric: true, cell: (row) => formatCost(row.costUsd) },
+  { header: 'Chats', numeric: true, cell: (row) => row.chatCount },
+  { header: 'Spend', numeric: true, cell: (row) => row.spend },
 ]
 
 function renderPanel(rows: ReadonlyArray<Row>) {
@@ -37,7 +29,7 @@ describe('UsageTablePanel', () => {
   })
 
   it('renders the panel header (title + hint) and every column header', () => {
-    renderPanel([{ id: 'a', label: 'Alpha', chatCount: 1, costUsd: 1 }])
+    renderPanel([{ id: 'a', label: 'Alpha', chatCount: 1, spend: '$1.00' }])
 
     expect(screen.getByRole('heading', { level: 3, name: 'By widget' })).toBeTruthy()
     expect(screen.getByText('1 widgets')).toBeTruthy()
@@ -46,17 +38,17 @@ describe('UsageTablePanel', () => {
     expect(screen.getByRole('columnheader', { name: 'Spend' })).toBeTruthy()
   })
 
-  it('renders numeric columns through formatNumber / formatCost', () => {
+  it('renders each entry with its chat count and spend in column order', () => {
     renderPanel([
-      { id: 'a', label: 'Alpha', chatCount: 1234567, costUsd: 12.3456 },
-      { id: 'b', label: 'Beta', chatCount: 0, costUsd: 0.004 },
+      { id: 'a', label: 'Alpha', chatCount: 27, spend: '$0.75' },
+      { id: 'b', label: 'Beta', chatCount: 3, spend: '$0.25' },
     ])
 
-    // formatNumber adds locale grouping and drops the fraction.
-    expect(screen.getByText(formatNumber(1234567))).toBeTruthy()
-    // formatCost: rounds to cents, and floors tiny non-zero values to "< $0.01".
-    expect(screen.getByText(formatCost(12.3456))).toBeTruthy()
-    expect(screen.getByText('< $0.01')).toBeTruthy()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows.map(row => within(row).getAllByRole('cell').map(cell => cell.textContent))).toEqual([
+      ['Alpha', '27', '$0.75'],
+      ['Beta', '3', '$0.25'],
+    ])
   })
 
   it('renders a single colSpan empty row spanning all columns when rows is empty', () => {

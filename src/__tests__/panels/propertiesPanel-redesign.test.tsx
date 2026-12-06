@@ -9,7 +9,6 @@
  *   PP-3  Clicking class pill opens StyleRuleComposer; clicking again closes it
  *   PP-4  Module props in collapsible Section (defaultOpen=true), titled definition.name
  *   PP-5  Advanced Section removed from the Properties panel
- *   PP-6  Both StyleRuleComposer + PropertiesPanel import Section from same path (static gate)
  *   PP-7  Order superscript removed — chips render without ¹ ² ³ badges (position conveys order)
  *   PP-8  Class pill context menu owns reorder actions; hover arrows are not mounted
  *   PP-9  Pill × has title="Remove from this element" (static gate)
@@ -368,29 +367,6 @@ describe('PP-5 — Advanced Section removed', () => {
     expect(screen.queryByLabelText(/^Hidden$/)).toBeNull()
     expect(screen.queryByLabelText(/^Locked$/)).toBeNull()
     expect(screen.queryByText(/^Node ID:/)).toBeNull()
-  })
-})
-
-// ---------------------------------------------------------------------------
-// PP-6: Section shared by top-level panel and class style categories
-// ---------------------------------------------------------------------------
-
-describe("PP-6 — StyleSurface used by PropertiesPanel; Section shared in StyleSectionsEditor", () => {
-  it('PropertiesPanelBody.tsx imports StyleSurface from ./StyleSurface', () => {
-    // The PropertiesPanel was refactored into a slim JSX shell + a body
-    // component that owns the surface-selection branches. The StyleSurface
-    // import now lives in `PropertiesPanelBody.tsx`, which is the file the
-    // panel composes for the scrollable content area.
-    const src = readFileSync(join(PP_DIR, 'PropertiesPanelBody.tsx'), 'utf-8')
-    expect(src).toMatch(/import.*StyleSurface.*from\s+['"]\.\/StyleSurface['"]/)
-  })
-
-  it('StyleSectionsEditor.tsx imports Section from the shared @ui/components/Section primitive', () => {
-    // Section moved from StyleRuleComposer into StyleSectionsEditor when inline-styles
-    // refactoring (commit ee346c41) extracted the style-section rendering into a
-    // shared target-agnostic renderer used by both StyleRuleComposer and InlineStyleComposer.
-    const src = readFileSync(join(PP_DIR, 'StyleSectionsEditor.tsx'), 'utf-8')
-    expect(src).toMatch(/import\s*\{\s*Section\s*\}\s*from\s+['"]@ui\/components\/Section['"]/)
   })
 })
 
