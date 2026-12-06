@@ -1,5 +1,5 @@
 /**
- * mapping.test.ts — Unit tests for src/core/htmlImport/
+ * mapping.test.ts â€” Unit tests for src/core/htmlImport/
  *
  * Tests every rule + behavior described in the 'Test bar' of the spec
  * (docs/plans/2026-05-29-html-pipeline.md).
@@ -12,12 +12,12 @@
  *   - Nesting / parent-child structure describe block
  *   - Catch-all guarantee describe block
  *
- * No round-trip pipeline, no fixtures — pure per-rule unit assertions.
+ * No round-trip pipeline, no fixtures â€” pure per-rule unit assertions.
  */
 
 import { describe, it, expect } from 'bun:test'
 // Self-registers all base modules with the global registry singleton.
-// walkAndMap calls registry.getOrThrow(moduleId) — without this import it throws.
+// walkAndMap calls registry.getOrThrow(moduleId) â€” without this import it throws.
 import '@modules/base'
 import type { PageNode } from '@core/page-tree'
 import { importHtml, walkAndMap, parseHtml, stripUnsafe } from '@core/htmlImport'
@@ -70,37 +70,37 @@ describe('body element metadata', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 1. Heading / paragraph / inline phrasing → base.text
+// 1. Heading / paragraph / inline phrasing â†’ base.text
 // ---------------------------------------------------------------------------
 
-describe('base.text — headings h1-h6', () => {
-  it('h1 → moduleId base.text, tag "h1", text matches textContent', () => {
+describe('base.text â€” headings h1-h6', () => {
+  it('h1 â†’ moduleId base.text, tag "h1", text matches textContent', () => {
     const node = single('<h1>Hello World</h1>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('h1')
     expect(node.props.text).toBe('Hello World')
   })
 
-  it('h2 → tag "h2"', () => {
+  it('h2 â†’ tag "h2"', () => {
     const node = single('<h2>Section</h2>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('h2')
   })
 
-  it('h3 → tag "h3"', () => {
+  it('h3 â†’ tag "h3"', () => {
     const props = singleProps('<h3>Sub-section</h3>')
     expect(props.tag).toBe('h3')
   })
 
-  it('h4 → tag "h4"', () => {
+  it('h4 â†’ tag "h4"', () => {
     expect(singleProps('<h4>Minor heading</h4>').tag).toBe('h4')
   })
 
-  it('h5 → tag "h5"', () => {
+  it('h5 â†’ tag "h5"', () => {
     expect(singleProps('<h5>Small heading</h5>').tag).toBe('h5')
   })
 
-  it('h6 → tag "h6"', () => {
+  it('h6 â†’ tag "h6"', () => {
     expect(singleProps('<h6>Tiny heading</h6>').tag).toBe('h6')
   })
 
@@ -113,7 +113,7 @@ describe('base.text — headings h1-h6', () => {
     expect(result.props.customTag).toBe('h2')
   })
 
-  it('heading nested markup — child text keeps the spaces around inline elements', () => {
+  it('heading nested markup â€” child text keeps the spaces around inline elements', () => {
     const result = importHtml('<h2>Bold <strong>word</strong> here</h2>')
     const h2 = result.nodes[result.rootIds[0]!]!
     const texts = h2.children
@@ -127,42 +127,42 @@ describe('base.text — headings h1-h6', () => {
   })
 })
 
-describe('base.text — paragraph and inline phrasing', () => {
-  it('p → moduleId base.text, tag "p", text matches textContent', () => {
+describe('base.text â€” paragraph and inline phrasing', () => {
+  it('p â†’ moduleId base.text, tag "p", text matches textContent', () => {
     const node = single('<p>Hello paragraph</p>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('p')
     expect(node.props.text).toBe('Hello paragraph')
   })
 
-  it('span → tag "span"', () => {
+  it('span â†’ tag "span"', () => {
     const node = single('<span>Inline text</span>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('span')
     expect(node.props.text).toBe('Inline text')
   })
 
-  it('small → tag "small"', () => {
+  it('small â†’ tag "small"', () => {
     const node = single('<small>Fine print</small>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('small')
   })
 
-  it('strong → tag "strong"', () => {
+  it('strong â†’ tag "strong"', () => {
     const node = single('<strong>Bold content</strong>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('strong')
     expect(node.props.text).toBe('Bold content')
   })
 
-  it('em → tag "em"', () => {
+  it('em â†’ tag "em"', () => {
     const node = single('<em>Italic content</em>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.tag).toBe('em')
     expect(node.props.text).toBe('Italic content')
   })
 
-  it('empty p → text is empty string', () => {
+  it('empty p â†’ text is empty string', () => {
     const node = single('<p></p>')
     expect(node.moduleId).toBe('base.text')
     expect(node.props.text).toBe('')
@@ -170,11 +170,11 @@ describe('base.text — paragraph and inline phrasing', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 2. Anchors: plain <a> → base.link (prop `text`); <a class="btn"> → base.button
+// 2. Anchors: plain <a> â†’ base.link (prop `text`); <a class="btn"> â†’ base.button
 // ---------------------------------------------------------------------------
 
-describe('base.link — plain <a> elements', () => {
-  it('plain anchor → moduleId base.link', () => {
+describe('base.link â€” plain <a> elements', () => {
+  it('plain anchor â†’ moduleId base.link', () => {
     const node = single('<a href="https://example.com">Visit us</a>')
     expect(node.moduleId).toBe('base.link')
   })
@@ -195,25 +195,57 @@ describe('base.link — plain <a> elements', () => {
     expect(node.props.target).toBe('_blank')
   })
 
-  it('plain anchor with no target → defaults to "_self"', () => {
+  it('plain anchor with no target â†’ the default, no target', () => {
     const node = single('<a href="/about">About</a>')
+    expect(node.props.target).toBe('')
+  })
+
+  it('plain anchor with target="" â†’ the default, href and text kept', () => {
+    const node = single('<a href="/contact/" target="">Contact us</a>')
+    expect(node.props.target).toBe('')
+    expect(node.props.href).toBe('/contact/')
+    expect(node.props.text).toBe('Contact us')
+  })
+
+  it('plain anchor with a bare target attribute â†’ the default', () => {
+    const node = single('<a href="/contact/" target>Contact us</a>')
+    expect(node.props.target).toBe('')
+  })
+
+  it('plain anchor with target="_top" â†’ "_self"', () => {
+    const node = single('<a href="/" target="_top">Home</a>')
     expect(node.props.target).toBe('_self')
   })
 
-  it('plain anchor with empty href → href is empty string', () => {
+  it('plain anchor with a named target â†’ "_blank" (a new tab when no frame has that name)', () => {
+    const node = single('<a href="/" target="content-frame">Home</a>')
+    expect(node.props.target).toBe('_blank')
+  })
+
+  it('plain anchor keeps target="_parent"', () => {
+    const node = single('<a href="/" target="_parent">Up</a>')
+    expect(node.props.target).toBe('_parent')
+  })
+
+  it('plain anchor reads target keywords case-insensitively', () => {
+    const node = single('<a href="/" target="_BLANK">Open</a>')
+    expect(node.props.target).toBe('_blank')
+  })
+
+  it('plain anchor with empty href â†’ href is empty string', () => {
     const node = single('<a href="">Empty</a>')
     expect(node.props.href).toBe('')
   })
 
-  it('<a> without any class (other than btn) → base.link, not base.button', () => {
+  it('<a> without any class (other than btn) â†’ base.link, not base.button', () => {
     const node = single('<a class="nav-link" href="/home">Home</a>')
     expect(node.moduleId).toBe('base.link')
     expect(node.props.text).toBe('Home')
   })
 })
 
-describe('base.button — <a class="btn"> elements', () => {
-  it('<a class="btn"> → moduleId base.button (NOT base.link)', () => {
+describe('base.button â€” <a class="btn"> elements', () => {
+  it('<a class="btn"> â†’ moduleId base.button (NOT base.link)', () => {
     const node = single('<a class="btn" href="/signup">Sign Up</a>')
     expect(node.moduleId).toBe('base.button')
   })
@@ -234,23 +266,41 @@ describe('base.button — <a class="btn"> elements', () => {
     expect(node.props.target).toBe('_blank')
   })
 
-  it('<a class="btn"> with no target → defaults to "_self"', () => {
+  it('<a class="btn"> with no target â†’ the default, no target', () => {
     const node = single('<a class="btn" href="/try">Try it</a>')
-    expect(node.props.target).toBe('_self')
+    expect(node.props.target).toBe('')
   })
 
-  it('<a class="btn primary"> — btn is present among other classes → still base.button', () => {
+  it('<a class="btn"> with target="" â†’ the default, href and label kept', () => {
+    const node = single('<a class="btn" href="/buy" target="">Buy now</a>')
+    expect(node.props.target).toBe('')
+    expect(node.props.href).toBe('/buy')
+    expect(node.props.label).toBe('Buy now')
+  })
+
+  it('<a class="btn"> with target="_top" â†’ "_self", a named target â†’ "_blank"', () => {
+    expect(single('<a class="btn" href="/x" target="_top">X</a>').props.target).toBe('_self')
+    expect(single('<a class="btn" href="/x" target="_new">X</a>').props.target).toBe('_blank')
+  })
+
+  it('compound <a class="btn"> (â†’ base.link) normalises target too', () => {
+    const node = single('<a class="btn" href="/x" target=""><span>X</span></a>')
+    expect(node.moduleId).toBe('base.link')
+    expect(node.props.target).toBe('')
+  })
+
+  it('<a class="btn primary"> â€” btn is present among other classes â†’ still base.button', () => {
     const node = single('<a class="btn primary large" href="/x">CTA</a>')
     expect(node.moduleId).toBe('base.button')
   })
 })
 
 // ---------------------------------------------------------------------------
-// 3. <img> → base.image (src + perf hints; alt travels to the media record)
+// 3. <img> â†’ base.image (src + perf hints; alt travels to the media record)
 // ---------------------------------------------------------------------------
 
-describe('base.image — <img> elements', () => {
-  it('<img src> → moduleId base.image', () => {
+describe('base.image â€” <img> elements', () => {
+  it('<img src> â†’ moduleId base.image', () => {
     const node = single('<img src="/photo.jpg">')
     expect(node.moduleId).toBe('base.image')
   })
@@ -260,12 +310,12 @@ describe('base.image — <img> elements', () => {
     expect(node.props.src).toBe('/photo.jpg')
   })
 
-  it('<img src alt> — alt is NOT a prop; it is reported through imageAlts for the media record', () => {
+  it('<img src alt> â€” alt is NOT a prop; it is reported through imageAlts for the media record', () => {
     const result = imported('<img src="/photo.jpg" alt="A beautiful photo">')
     const node = result.nodes[result.rootIds[0]!]!
     expect(node.moduleId).toBe('base.image')
     expect(node.props.src).toBe('/photo.jpg')
-    // alt is not per-instance — the Media Library asset is the source of truth.
+    // alt is not per-instance â€” the Media Library asset is the source of truth.
     expect('alt' in node.props).toBe(false)
     expect(result.imageAlts).toEqual({ [node.id]: 'A beautiful photo' })
   })
@@ -306,12 +356,12 @@ describe('base.image — <img> elements', () => {
     expect(props.htmlAttributes).toEqual({ 'data-track': 'hero' })
   })
 
-  it('<img> with empty src → src is empty string', () => {
+  it('<img> with empty src â†’ src is empty string', () => {
     const node = single('<img src="">')
     expect(node.props.src).toBe('')
   })
 
-  it('<img> with no src → src is empty string', () => {
+  it('<img> with no src â†’ src is empty string', () => {
     const node = single('<img>')
     expect(node.props.src).toBe('')
   })
@@ -323,11 +373,11 @@ describe('base.image — <img> elements', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4. <button> → base.button (label + disabled)
+// 4. <button> â†’ base.button (label + disabled)
 // ---------------------------------------------------------------------------
 
-describe('base.button — <button> elements', () => {
-  it('<button> → moduleId base.button', () => {
+describe('base.button â€” <button> elements', () => {
+  it('<button> â†’ moduleId base.button', () => {
     const node = single('<button>Click Me</button>')
     expect(node.moduleId).toBe('base.button')
   })
@@ -337,17 +387,17 @@ describe('base.button — <button> elements', () => {
     expect(node.props.label).toBe('Submit')
   })
 
-  it('<button disabled> → disabled: true', () => {
+  it('<button disabled> â†’ disabled: true', () => {
     const node = single('<button disabled>Save</button>')
     expect(node.props.disabled).toBe(true)
   })
 
-  it('<button> without disabled → disabled: false', () => {
+  it('<button> without disabled â†’ disabled: false', () => {
     const node = single('<button>Save</button>')
     expect(node.props.disabled).toBe(false)
   })
 
-  it('<button disabled=""> (empty string attribute) → disabled: true', () => {
+  it('<button disabled=""> (empty string attribute) â†’ disabled: true', () => {
     const node = single('<button disabled="">Go</button>')
     expect(node.props.disabled).toBe(true)
   })
@@ -359,10 +409,10 @@ describe('base.button — <button> elements', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 5. Form elements → base form primitives
+// 5. Form elements â†’ base form primitives
 // ---------------------------------------------------------------------------
 
-describe('base form primitives — semantic form elements', () => {
+describe('base form primitives â€” semantic form elements', () => {
   it('imports a contact form as first-class form, label, input, textarea, and submit modules', () => {
     const result = imported(`
       <form id="contact" action="/contact" method="post">
@@ -475,23 +525,23 @@ describe('base form primitives — semantic form elements', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 6. <ul> / <ol> → base.container (builtin tag) + recurse into <li> children
+// 6. <ul> / <ol> â†’ base.container (builtin tag) + recurse into <li> children
 // ---------------------------------------------------------------------------
 
-describe('base.container — <ul> and <ol> (builtin tags)', () => {
-  it('<ul> → moduleId base.container with tag "ul"', () => {
+describe('base.container â€” <ul> and <ol> (builtin tags)', () => {
+  it('<ul> â†’ moduleId base.container with tag "ul"', () => {
     const node = single('<ul></ul>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('ul')
   })
 
-  it('<ol> → moduleId base.container with tag "ol"', () => {
+  it('<ol> â†’ moduleId base.container with tag "ol"', () => {
     const node = single('<ol></ol>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('ol')
   })
 
-  it('<ul> with <li> children → children are recursed and present in nodes map', () => {
+  it('<ul> with <li> children â†’ children are recursed and present in nodes map', () => {
     const result = imported('<ul><li>Item 1</li><li>Item 2</li></ul>')
 
     // One root node (the ul)
@@ -518,13 +568,13 @@ describe('base.container — <ul> and <ol> (builtin tags)', () => {
     const liId = ulNode.children[0]!
     const liNode = result.nodes[liId]!
 
-    // <li> is not in BUILTIN_HTML_TAGS → catch-all: tag:'custom', customTag:'li'
+    // <li> is not in BUILTIN_HTML_TAGS â†’ catch-all: tag:'custom', customTag:'li'
     expect(liNode.moduleId).toBe('base.container')
     expect(liNode.props.tag).toBe('custom')
     expect(liNode.props.customTag).toBe('li')
   })
 
-  it('<ol> children are correct — li uses tag:"custom"', () => {
+  it('<ol> children are correct â€” li uses tag:"custom"', () => {
     const result = imported('<ol><li>A</li><li>B</li><li>C</li></ol>')
     const olId = result.rootIds[0]!
     const olNode = result.nodes[olId]!
@@ -539,21 +589,21 @@ describe('base.container — <ul> and <ol> (builtin tags)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 6. Semantic containers → base.container with builtin tag + recurse
+// 6. Semantic containers â†’ base.container with builtin tag + recurse
 // ---------------------------------------------------------------------------
 
-describe('base.container — semantic container tags (BUILTIN_HTML_TAGS)', () => {
+describe('base.container â€” semantic container tags (BUILTIN_HTML_TAGS)', () => {
   const builtinTags = ['div', 'section', 'article', 'main', 'header', 'footer', 'nav', 'aside']
 
   for (const tag of builtinTags) {
-    it(`<${tag}> → base.container with tag "${tag}"`, () => {
+    it(`<${tag}> â†’ base.container with tag "${tag}"`, () => {
       const node = single(`<${tag}></${tag}>`)
       expect(node.moduleId).toBe('base.container')
       expect(node.props.tag).toBe(tag)
     })
   }
 
-  it('nested div > h1 + p — parent tag is "div", children are recursed', () => {
+  it('nested div > h1 + p â€” parent tag is "div", children are recursed', () => {
     const result = imported('<div><h1>Title</h1><p>Body</p></div>')
     const divId = result.rootIds[0]!
     const divNode = result.nodes[divId]!
@@ -580,12 +630,12 @@ describe('base.container — semantic container tags (BUILTIN_HTML_TAGS)', () =>
     expect(heading.props.tag).toBe('h2')
   })
 
-  it('<article> → base.container with tag "article"', () => {
+  it('<article> â†’ base.container with tag "article"', () => {
     const node = single('<article></article>')
     expect(node.props.tag).toBe('article')
   })
 
-  it('<header> + <footer> at root level → both base.container nodes', () => {
+  it('<header> + <footer> at root level â†’ both base.container nodes', () => {
     const result = imported('<header>Top</header><footer>Bottom</footer>')
     expect(result.rootIds).toHaveLength(2)
     const [headerId, footerId] = result.rootIds
@@ -593,32 +643,32 @@ describe('base.container — semantic container tags (BUILTIN_HTML_TAGS)', () =>
     expect(result.nodes[footerId!]!.props.tag).toBe('footer')
   })
 
-  it('<nav> → tag "nav"', () => {
+  it('<nav> â†’ tag "nav"', () => {
     expect(singleProps('<nav></nav>').tag).toBe('nav')
   })
 
-  it('<aside> → tag "aside"', () => {
+  it('<aside> â†’ tag "aside"', () => {
     expect(singleProps('<aside></aside>').tag).toBe('aside')
   })
 
-  it('<main> → tag "main"', () => {
+  it('<main> â†’ tag "main"', () => {
     expect(singleProps('<main></main>').tag).toBe('main')
   })
 })
 
 // ---------------------------------------------------------------------------
-// 7. <figure> / <blockquote> → base.container with tag:"custom" + customTag
+// 7. <figure> / <blockquote> â†’ base.container with tag:"custom" + customTag
 // ---------------------------------------------------------------------------
 
-describe('base.container — custom tag (NOT in BUILTIN_HTML_TAGS)', () => {
-  it('<figure> → base.container tag:"custom", customTag:"figure"', () => {
+describe('base.container â€” custom tag (NOT in BUILTIN_HTML_TAGS)', () => {
+  it('<figure> â†’ base.container tag:"custom", customTag:"figure"', () => {
     const node = single('<figure></figure>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
     expect(node.props.customTag).toBe('figure')
   })
 
-  it('<blockquote> → base.container tag:"custom", customTag:"blockquote"', () => {
+  it('<blockquote> â†’ base.container tag:"custom", customTag:"blockquote"', () => {
     const node = single('<blockquote><p>Quote text</p></blockquote>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -640,8 +690,8 @@ describe('base.container — custom tag (NOT in BUILTIN_HTML_TAGS)', () => {
     expect(captionNode.props.customTag).toBe('figcaption')
   })
 
-  it('<li> → base.container tag:"custom", customTag:"li"', () => {
-    // li is not in BUILTIN_HTML_TAGS — only reachable via catch-all (or from ul/ol)
+  it('<li> â†’ base.container tag:"custom", customTag:"li"', () => {
+    // li is not in BUILTIN_HTML_TAGS â€” only reachable via catch-all (or from ul/ol)
     const node = single('<li>Item</li>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -650,15 +700,15 @@ describe('base.container — custom tag (NOT in BUILTIN_HTML_TAGS)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 8. Void elements → base.container with tag:"custom", recurse:false
+// 8. Void elements â†’ base.container with tag:"custom", recurse:false
 // ---------------------------------------------------------------------------
 
-describe('void elements — childless base.container with customTag', () => {
+describe('void elements â€” childless base.container with customTag', () => {
   // The void-element rule sits before the catch-all and maps the standard
   // HTML void elements to base.container with tag:'custom' + the actual tag
   // name as customTag. recurse is NOT set, so these nodes have no children.
 
-  it('<br> → base.container tag:"custom", customTag:"br", no children', () => {
+  it('<br> â†’ base.container tag:"custom", customTag:"br", no children', () => {
     const node = single('<br>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -666,7 +716,7 @@ describe('void elements — childless base.container with customTag', () => {
     expect(node.children).toHaveLength(0)
   })
 
-  it('<hr> → base.container tag:"custom", customTag:"hr", no children', () => {
+  it('<hr> â†’ base.container tag:"custom", customTag:"hr", no children', () => {
     const node = single('<hr>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -674,7 +724,7 @@ describe('void elements — childless base.container with customTag', () => {
     expect(node.children).toHaveLength(0)
   })
 
-  it('<area> → base.container tag:"custom", customTag:"area", no children', () => {
+  it('<area> â†’ base.container tag:"custom", customTag:"area", no children', () => {
     const node = single('<area>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -682,7 +732,7 @@ describe('void elements — childless base.container with customTag', () => {
     expect(node.children).toHaveLength(0)
   })
 
-  it('<source> → base.container tag:"custom", customTag:"source", no children', () => {
+  it('<source> â†’ base.container tag:"custom", customTag:"source", no children', () => {
     const node = single('<source>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -690,7 +740,7 @@ describe('void elements — childless base.container with customTag', () => {
     expect(node.children).toHaveLength(0)
   })
 
-  it('<wbr> → base.container tag:"custom", customTag:"wbr", no children', () => {
+  it('<wbr> â†’ base.container tag:"custom", customTag:"wbr", no children', () => {
     const node = single('<wbr>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -698,7 +748,7 @@ describe('void elements — childless base.container with customTag', () => {
     expect(node.children).toHaveLength(0)
   })
 
-  it('<track> → base.container tag:"custom", customTag:"track", no children', () => {
+  it('<track> â†’ base.container tag:"custom", customTag:"track", no children', () => {
     const node = single('<track>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -734,32 +784,32 @@ describe('void elements — childless base.container with customTag', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 9. Catch-all: exotic tags → base.container with tag:"custom"
+// 9. Catch-all: exotic tags â†’ base.container with tag:"custom"
 // ---------------------------------------------------------------------------
 
-describe('catch-all guarantee — exotic / unknown tags', () => {
-  it('<dialog> → base.container tag:"custom", customTag:"dialog"', () => {
+describe('catch-all guarantee â€” exotic / unknown tags', () => {
+  it('<dialog> â†’ base.container tag:"custom", customTag:"dialog"', () => {
     const node = single('<dialog></dialog>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
     expect(node.props.customTag).toBe('dialog')
   })
 
-  it('<table> → base.container tag:"custom", customTag:"table"', () => {
+  it('<table> â†’ base.container tag:"custom", customTag:"table"', () => {
     const node = single('<table></table>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
     expect(node.props.customTag).toBe('table')
   })
 
-  it('<details> → base.container tag:"custom", customTag:"details"', () => {
+  it('<details> â†’ base.container tag:"custom", customTag:"details"', () => {
     const node = single('<details></details>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
     expect(node.props.customTag).toBe('details')
   })
 
-  it('<address> → base.container tag:"custom", customTag:"address"', () => {
+  it('<address> â†’ base.container tag:"custom", customTag:"address"', () => {
     const node = single('<address></address>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
@@ -767,7 +817,7 @@ describe('catch-all guarantee — exotic / unknown tags', () => {
   })
 
   it('every element produces exactly one node (no falls-through)', () => {
-    // Three exotic tags → exactly three nodes
+    // Three exotic tags â†’ exactly three nodes
     const result = imported('<dialog>D</dialog><table></table><details></details>')
     expect(result.rootIds).toHaveLength(3)
     for (const id of result.rootIds) {
@@ -789,11 +839,11 @@ describe('catch-all guarantee — exotic / unknown tags', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 9. Strip safety — <script> + inline event handlers dropped; <style> CSS
+// 9. Strip safety â€” <script> + inline event handlers dropped; <style> CSS
 //    harvested to styleCss; inline style="" preserved on node.inlineStyles
 // ---------------------------------------------------------------------------
 
-describe('stripUnsafe — <script> elements', () => {
+describe('stripUnsafe â€” <script> elements', () => {
   it('<script> is stripped: not present in nodes, stripped.scripts incremented', () => {
     const result = imported('<script>alert("xss")</script><p>Safe</p>')
     // The paragraph is the only root; no script node
@@ -803,14 +853,14 @@ describe('stripUnsafe — <script> elements', () => {
     expect(result.stripped.scripts).toBe(1)
   })
 
-  it('multiple <script> tags — all stripped and counted', () => {
+  it('multiple <script> tags â€” all stripped and counted', () => {
     const result = imported('<script>a()</script><script>b()</script><div></div>')
     expect(result.stripped.scripts).toBe(2)
     expect(result.rootIds).toHaveLength(1) // only the div
   })
 })
 
-describe('collectStyleCss — <style> elements', () => {
+describe('collectStyleCss â€” <style> elements', () => {
   it('<style> CSS is harvested into result.styleCss (not dropped)', () => {
     const result = imported('<style>body { color: red; }</style><p>Text</p>')
     expect(result.styleCss).toContain('color: red')
@@ -830,10 +880,37 @@ describe('collectStyleCss — <style> elements', () => {
     const result = imported('<p>No styles here</p>')
     expect(result.styleCss).toBe('')
   })
+
+  // A browser parses each <style> element as its own stylesheet, so one
+  // block's unclosed @media cannot capture the next block. The concatenated
+  // styleCss has to keep that boundary or a theme customizer block missing a
+  // single `}` would demote every later block to its media context.
+  it('closes an unclosed @media in one <style> block before the next block is appended', () => {
+    const result = imported(
+      '<style>.nav a{color:#fff}@media only screen and (max-width:600px){.nav{display:none}</style>'
+      + '<style>.nav a{color:#1e1e1e}</style><p>Text</p>',
+    )
+    const blocks = result.styleCss.split('\n')
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]!.endsWith('}}')).toBe(true)
+    expect(blocks[1]).toBe('.nav a{color:#1e1e1e}')
+  })
+
+  it('closes an unterminated comment or string so the next block stays live CSS', () => {
+    expect(imported('<style>.a{color:red}/* open</style><style>.b{color:blue}</style>').styleCss)
+      .toBe('.a{color:red}/* open*/\n.b{color:blue}')
+    expect(imported('<style>.a{content:"x</style><style>.b{color:blue}</style>').styleCss)
+      .toBe('.a{content:"x"}\n.b{color:blue}')
+  })
+
+  it('leaves balanced blocks untouched, braces inside comments and strings ignored', () => {
+    const css = '.a{content:"{"}/* { */.b{color:blue}'
+    expect(imported(`<style>${css}</style>`).styleCss).toBe(css)
+  })
 })
 
-describe('stripUnsafe — inline event handlers (on*)', () => {
-  it('onclick="" on a root element → stripped.inlineHandlers incremented', () => {
+describe('stripUnsafe â€” inline event handlers (on*)', () => {
+  it('onclick="" on a root element â†’ stripped.inlineHandlers incremented', () => {
     // We use a div (recurse=true container) so the inline handler can exist on
     // an element that survives. The node must still be created.
     const result = imported('<div onclick="doSomething()"></div>')
@@ -856,10 +933,10 @@ describe('stripUnsafe — inline event handlers (on*)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Inline style="" → node.inlineStyles (preserved, security-gated)
+// Inline style="" â†’ node.inlineStyles (preserved, security-gated)
 // ---------------------------------------------------------------------------
 
-describe('inline style="" → node.inlineStyles', () => {
+describe('inline style="" â†’ node.inlineStyles', () => {
   it('preserves every declaration as a camelCase bag on the node', () => {
     const node = single('<div style="color:red;font-size:12px"></div>')
     expect(node.inlineStyles?.color).toBe('red')
@@ -914,7 +991,7 @@ describe('inline style="" → node.inlineStyles', () => {
     }
   })
 
-  it('attaches each element’s inline styles to its own node', () => {
+  it('attaches each elementâ€™s inline styles to its own node', () => {
     const result = importHtml(
       `<div style="background-image:url(a.png)"></div><div style="background-image:url(b.png)"></div>`,
     )
@@ -928,16 +1005,16 @@ describe('inline style="" → node.inlineStyles', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 10. Class preservation: el.classList → node.classIds verbatim
+// 10. Class preservation: el.classList â†’ node.classIds verbatim
 // ---------------------------------------------------------------------------
 
-describe('class preservation — node.classIds from el.classList', () => {
-  it('single class → classIds is ["that-class"]', () => {
+describe('class preservation â€” node.classIds from el.classList', () => {
+  it('single class â†’ classIds is ["that-class"]', () => {
     const node = single('<p class="intro">Text</p>')
     expect(node.classIds).toEqual(['intro'])
   })
 
-  it('multiple classes → classIds preserves order verbatim', () => {
+  it('multiple classes â†’ classIds preserves order verbatim', () => {
     const node = single('<div class="foo bar"></div>')
     expect(node.classIds).toEqual(['foo', 'bar'])
   })
@@ -947,7 +1024,7 @@ describe('class preservation — node.classIds from el.classList', () => {
     expect(node.classIds).toEqual(['hero', 'fullwidth', 'padded'])
   })
 
-  it('element without class → classIds is empty array', () => {
+  it('element without class â†’ classIds is empty array', () => {
     const node = single('<p>No classes</p>')
     expect(node.classIds).toEqual([])
   })
@@ -964,10 +1041,10 @@ describe('class preservation — node.classIds from el.classList', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 10b. HTML attribute preservation: ordinary authored elements → props.htmlAttributes
+// 10b. HTML attribute preservation: ordinary authored elements â†’ props.htmlAttributes
 // ---------------------------------------------------------------------------
 
-describe('HTML attribute preservation — props.htmlAttributes for ordinary base modules', () => {
+describe('HTML attribute preservation â€” props.htmlAttributes for ordinary base modules', () => {
   it('preserves safe HTML attributes on container, text, link, button, and image nodes', () => {
     const result = imported(`
       <div id="preloader" role="region">
@@ -1005,14 +1082,14 @@ describe('HTML attribute preservation — props.htmlAttributes for ordinary base
     })
   })
 
-  it('keeps form control id props on form modules instead of adding htmlAttributes', () => {
+  it('keeps form control id props on form modules, not in htmlAttributes', () => {
     const result = imported('<form><input id="email" name="email"></form>')
     const form = result.nodes[result.rootIds[0]!]!
     const input = result.nodes[form.children[0]!]!
 
     expect(input.moduleId).toBe('base.input')
     expect(input.props.id).toBe('email')
-    expect(input.props.htmlAttributes).toBeUndefined()
+    expect(input.props.htmlAttributes).toEqual({})
   })
 
   it('skips class, module-owned attributes, and reserved editor attributes', () => {
@@ -1032,18 +1109,38 @@ describe('HTML attribute preservation — props.htmlAttributes for ordinary base
 
     const children = container.children.map((id) => result.nodes[id]!)
     expect(children[0]!.moduleId).toBe('base.link')
-    expect(children[0]!.props.htmlAttributes).toEqual({ 'data-track': 'jump' })
+    expect(children[0]!.props.htmlAttributes).toEqual({ rel: 'nofollow', 'data-track': 'jump' })
     expect(children[1]!.moduleId).toBe('base.image')
     expect(children[1]!.props.htmlAttributes).toEqual({ 'data-lazy': 'logo' })
+  })
+
+  it('keeps an authored rel on links and button anchors', () => {
+    // The modules regenerate only the security rel for target="_blank", so a
+    // source rel (nofollow, next/prev, sponsored) has no other home. A theme
+    // styling `a[rel="next"]` needs it to survive import.
+    const result = imported(`
+      <nav>
+        <a href="/page/2/" rel="next">Next</a>
+        <a class="btn" href="https://sponsor.example" target="_blank" rel="sponsored nofollow">Sponsor</a>
+      </nav>
+    `)
+
+    const nav = result.nodes[result.rootIds[0]!]!
+    const children = nav.children.map((id) => result.nodes[id]!)
+    expect(children[0]!.moduleId).toBe('base.link')
+    expect(children[0]!.props.htmlAttributes).toEqual({ rel: 'next' })
+    expect(children[1]!.moduleId).toBe('base.button')
+    expect(children[1]!.props.target).toBe('_blank')
+    expect(children[1]!.props.htmlAttributes).toEqual({ rel: 'sponsored nofollow' })
   })
 })
 
 // ---------------------------------------------------------------------------
-// 11. Nested snippets — parent / child structure
+// 11. Nested snippets â€” parent / child structure
 // ---------------------------------------------------------------------------
 
-describe('nested structure — parent/child IDs in document order', () => {
-  it('section > h1 + p + a.btn → correct rootIds count, child count, child moduleIds', () => {
+describe('nested structure â€” parent/child IDs in document order', () => {
+  it('section > h1 + p + a.btn â†’ correct rootIds count, child count, child moduleIds', () => {
     const result = imported(`
       <section>
         <h1>Hero Title</h1>
@@ -1073,7 +1170,7 @@ describe('nested structure — parent/child IDs in document order', () => {
     expect(result.nodes[btnId!]!.props.label).toBe('Get Started')
   })
 
-  it('ul > 3 li items → ul has exactly 3 children, all li', () => {
+  it('ul > 3 li items â†’ ul has exactly 3 children, all li', () => {
     const result = imported('<ul><li>A</li><li>B</li><li>C</li></ul>')
     const ulId = result.rootIds[0]!
     const ulNode = result.nodes[ulId]!
@@ -1090,7 +1187,7 @@ describe('nested structure — parent/child IDs in document order', () => {
   it('all nodes across a nested tree are present in the flat nodes map', () => {
     const result = imported('<nav><ul><li><a href="/">Home</a></li></ul></nav>')
 
-    // nav (root) → ul → li → a
+    // nav (root) â†’ ul â†’ li â†’ a
     expect(result.rootIds).toHaveLength(1)
     const navId = result.rootIds[0]!
     const navNode = result.nodes[navId]!
@@ -1111,7 +1208,7 @@ describe('nested structure — parent/child IDs in document order', () => {
     expect(aNode.props.href).toBe('/')
   })
 
-  it('two sibling top-level blocks → rootIds has length 2, in document order', () => {
+  it('two sibling top-level blocks â†’ rootIds has length 2, in document order', () => {
     const result = imported('<h1>Title</h1><p>Body</p>')
     expect(result.rootIds).toHaveLength(2)
 
@@ -1146,7 +1243,7 @@ describe('nested structure — parent/child IDs in document order', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 11b. Direct text inside recursing containers → synthesized no-wrapper base.text child
+// 11b. Direct text inside recursing containers â†’ synthesized no-wrapper base.text child
 //
 // Regression guard: containers used to walk only ELEMENT children, so direct
 // text (e.g. `<div class="num">98%</div>`) was dropped and the container
@@ -1154,8 +1251,8 @@ describe('nested structure — parent/child IDs in document order', () => {
 // child with tag "none" in document order.
 // ---------------------------------------------------------------------------
 
-describe('direct text in containers → synthesized no-wrapper base.text', () => {
-  it('text-only div → container with one no-wrapper text child carrying the text', () => {
+describe('direct text in containers â†’ synthesized no-wrapper base.text', () => {
+  it('text-only div â†’ container with one no-wrapper text child carrying the text', () => {
     const result = imported('<div class="metricNum">98%</div>')
     const divNode = result.nodes[result.rootIds[0]!]!
     expect(divNode.moduleId).toBe('base.container')
@@ -1167,7 +1264,7 @@ describe('direct text in containers → synthesized no-wrapper base.text', () =>
     expect(textNode.props.text).toBe('98%')
   })
 
-  it('text-only <li> → container with a no-wrapper text child (no longer empty)', () => {
+  it('text-only <li> â†’ container with a no-wrapper text child (no longer empty)', () => {
     const result = imported('<ul><li>Buy milk</li></ul>')
     const ulNode = result.nodes[result.rootIds[0]!]!
     const liNode = result.nodes[ulNode.children[0]!]!
@@ -1176,7 +1273,7 @@ describe('direct text in containers → synthesized no-wrapper base.text', () =>
     expect(result.nodes[liNode.children[0]!]!.props.text).toBe('Buy milk')
   })
 
-  it('mixed content → text and element children interleaved in document order', () => {
+  it('mixed content â†’ text and element children interleaved in document order', () => {
     const result = imported('<div>Intro <a href="/x">link</a> outro</div>')
     const divNode = result.nodes[result.rootIds[0]!]!
     expect(divNode.children).toHaveLength(3)
@@ -1221,7 +1318,7 @@ describe('direct text in containers → synthesized no-wrapper base.text', () =>
       </div>
     `)
     const divNode = result.nodes[result.rootIds[0]!]!
-    // Only the two <span> elements — the indentation whitespace is dropped.
+    // Only the two <span> elements â€” the indentation whitespace is dropped.
     expect(divNode.children).toHaveLength(2)
     for (const id of divNode.children) {
       expect(result.nodes[id]!.moduleId).toBe('base.text')
@@ -1288,10 +1385,10 @@ describe('walkAndMap + parseHtml as independent pipeline steps', () => {
 })
 
 // ---------------------------------------------------------------------------
-// base.outlet — <instatic-outlet> custom element
+// base.outlet â€” <instatic-outlet> custom element
 // ---------------------------------------------------------------------------
 
-describe('base.outlet — <instatic-outlet>', () => {
+describe('base.outlet â€” <instatic-outlet>', () => {
   it('maps <instatic-outlet> to a childless base.outlet node', () => {
     const node = single('<instatic-outlet></instatic-outlet>')
     expect(node.moduleId).toBe('base.outlet')
@@ -1321,10 +1418,10 @@ describe('base.outlet — <instatic-outlet>', () => {
 })
 
 // ---------------------------------------------------------------------------
-// base.loop — <instatic-loop> custom element
+// base.loop â€” <instatic-loop> custom element
 // ---------------------------------------------------------------------------
 
-describe('base.loop — <instatic-loop>', () => {
+describe('base.loop â€” <instatic-loop>', () => {
   it('preserves nested relation and repeater field selections and authored order', () => {
     const result = importHtml(`
       <instatic-loop data-source-id="data.rows" data-table-id="offers">
@@ -1337,11 +1434,15 @@ describe('base.loop — <instatic-loop>', () => {
       </instatic-loop>
     `)
     const loops = Object.values(result.nodes).filter((node) => node.moduleId === 'base.loop')
-    expect(loops.map((node) => node.props)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ sourceId: 'data.rows', filters: { tableId: 'offers' }, direction: 'desc' }),
-      expect.objectContaining({ sourceId: 'entry.field', filters: { fieldId: 'members' }, direction: 'asc' }),
-      expect.objectContaining({ sourceId: 'entry.field', filters: { fieldId: 'slots' }, direction: 'desc' }),
-    ]))
+    const outer = loops.find((node) => node.props.sourceId === 'data.rows')
+    const members = loops.find((node) => node.props.sourceId === 'entry.field' && !('direction' in node.props))
+    const slots = loops.find((node) => node.props.sourceId === 'entry.field' && node.props.direction === 'desc')
+    expect(outer?.props).toMatchObject({ filters: { tableId: 'offers' } })
+    expect(members?.props).toMatchObject({ filters: { fieldId: 'members' } })
+    // Only an authored direction overrides the source's natural order.
+    expect(outer?.props).not.toHaveProperty('direction')
+    expect(members?.props).not.toHaveProperty('direction')
+    expect(slots?.props).toMatchObject({ filters: { fieldId: 'slots' }, direction: 'desc' })
     expect(loops).toHaveLength(3)
   })
   it('maps <instatic-loop> to a configured base.loop node with child variants', () => {
@@ -1378,50 +1479,59 @@ describe('base.loop — <instatic-loop>', () => {
     expect(loop.children).toHaveLength(1)
     expect(result.nodes[loop.children[0]!]!.moduleId).toBe('base.container')
   })
+  it('stores no direction without data-direction, so the source default decides', () => {
+    const result = importHtml(
+      '<instatic-loop data-source-id="acme.plans"><p>{currentEntry.name}</p></instatic-loop>',
+    )
+    const loop = result.nodes[result.rootIds[0]!]!
+    expect(loop.moduleId).toBe('base.loop')
+    expect('direction' in loop.props).toBe(false)
+  })
+
 })
 
 // ---------------------------------------------------------------------------
-// 13. iframe and video → base.video mapping
+// 13. iframe and video â†’ base.video mapping
 // ---------------------------------------------------------------------------
 
-describe('base.video — <iframe> import mapping', () => {
-  it('YouTube embed URL → base.video with videoUrl set', () => {
+describe('base.video â€” <iframe> import mapping', () => {
+  it('YouTube embed URL â†’ base.video with videoUrl set', () => {
     const node = single('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
   })
 
-  it('YouTube watch URL in iframe src → base.video', () => {
+  it('YouTube watch URL in iframe src â†’ base.video', () => {
     const node = single('<iframe src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
-  it('youtube-nocookie.com embed → base.video', () => {
+  it('youtube-nocookie.com embed â†’ base.video', () => {
     const node = single('<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
   })
 
-  it('iframe with title attr → title prop propagated to base.video', () => {
+  it('iframe with title attr â†’ title prop propagated to base.video', () => {
     const node = single('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="My Demo Video"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.title).toBe('My Demo Video')
   })
 
-  it('rel=0 in embed URL → noRelatedVideos true', () => {
+  it('rel=0 in embed URL â†’ noRelatedVideos true', () => {
     const node = single('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.noRelatedVideos).toBe(true)
   })
 
-  it('playsinline=1 in embed URL → playsinline true', () => {
+  it('playsinline=1 in embed URL â†’ playsinline true', () => {
     const node = single('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1"></iframe>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.playsinline).toBe(true)
   })
 
-  it('full-featured embed iframe → all mapped props', () => {
+  it('full-featured embed iframe â†’ all mapped props', () => {
     const node = single(
       '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1" title="Full Demo"></iframe>',
     )
@@ -1432,20 +1542,20 @@ describe('base.video — <iframe> import mapping', () => {
     expect(node.props.playsinline).toBe(true)
   })
 
-  it('Vimeo iframe → falls back to base.container (not base.video)', () => {
+  it('Vimeo iframe â†’ falls back to base.container (not base.video)', () => {
     const node = single('<iframe src="https://player.vimeo.com/video/123456789"></iframe>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.tag).toBe('custom')
     expect(node.props.customTag).toBe('iframe')
   })
 
-  it('Google Maps iframe → falls back to base.container', () => {
+  it('Google Maps iframe â†’ falls back to base.container', () => {
     const node = single('<iframe src="https://maps.google.com/maps?q=London"></iframe>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.customTag).toBe('iframe')
   })
 
-  it('arbitrary iframe → falls back to base.container (no moduleId base.video)', () => {
+  it('arbitrary iframe â†’ falls back to base.container (no moduleId base.video)', () => {
     const node = single('<iframe src="https://example.com/form"></iframe>')
     expect(node.moduleId).toBe('base.container')
     expect(node.props.customTag).toBe('iframe')
@@ -1458,21 +1568,21 @@ describe('base.video — <iframe> import mapping', () => {
   })
 })
 
-describe('base.video — <video> import mapping', () => {
-  it('<video src="..."> → base.video with videoUrl from src attr', () => {
+describe('base.video â€” <video> import mapping', () => {
+  it('<video src="..."> â†’ base.video with videoUrl from src attr', () => {
     const node = single('<video src="clip.mp4"></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('clip.mp4')
   })
 
-  it('<video controls loop> → base.video with controls and loop true', () => {
+  it('<video controls loop> â†’ base.video with controls and loop true', () => {
     const node = single('<video src="clip.mp4" controls loop></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.controls).toBe(true)
     expect(node.props.loop).toBe(true)
   })
 
-  it('<video autoplay muted playsinline> → all boolean attrs mapped', () => {
+  it('<video autoplay muted playsinline> â†’ all boolean attrs mapped', () => {
     const node = single('<video src="clip.mp4" autoplay muted playsinline></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.autoplay).toBe(true)
@@ -1480,19 +1590,19 @@ describe('base.video — <video> import mapping', () => {
     expect(node.props.playsinline).toBe(true)
   })
 
-  it('<video> without controls attr → controls false', () => {
+  it('<video> without controls attr â†’ controls false', () => {
     const node = single('<video src="clip.mp4"></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.controls).toBe(false)
   })
 
-  it('<video><source src="..."></video> → videoUrl from first source child', () => {
+  it('<video><source src="..."></video> â†’ videoUrl from first source child', () => {
     const node = single('<video><source src="clip.mp4" type="video/mp4"></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('clip.mp4')
   })
 
-  it('<video> with both src and source → prefers src attr', () => {
+  it('<video> with both src and source â†’ prefers src attr', () => {
     const node = single('<video src="direct.mp4"><source src="fallback.webm"></video>')
     expect(node.moduleId).toBe('base.video')
     expect(node.props.videoUrl).toBe('direct.mp4')
@@ -1510,13 +1620,13 @@ describe('base.video — <video> import mapping', () => {
 // ---------------------------------------------------------------------------
 
 describe('edge cases', () => {
-  it('empty string source → rootIds is empty, nodes is empty', () => {
+  it('empty string source â†’ rootIds is empty, nodes is empty', () => {
     const result = importHtml('')
     expect(result.rootIds).toHaveLength(0)
     expect(Object.keys(result.nodes)).toHaveLength(0)
   })
 
-  it('whitespace-only source → rootIds is empty', () => {
+  it('whitespace-only source â†’ rootIds is empty', () => {
     const result = importHtml('   \n   ')
     expect(result.rootIds).toHaveLength(0)
   })
@@ -1526,5 +1636,15 @@ describe('edge cases', () => {
     expect(result.stripped.scripts).toBe(0)
     expect(result.stripped.inlineHandlers).toBe(0)
     expect(result.styleCss).toBe('')
+  })
+})
+
+
+describe('collectStyleCss â€” trailing string escape', () => {
+  it('keeps the next stylesheet outside a string ending with a backslash', () => {
+    const result = imported('<style>.a{content:"x\\</style><style>.b{color:blue}</style>')
+    // Without the escaped newline, the appended quote is itself escaped;
+    // Chromium consumes the following .b rule as part of .a.
+    expect(result.styleCss).toBe('.a{content:"x\\\n"}\n.b{color:blue}')
   })
 })

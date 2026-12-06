@@ -9,14 +9,14 @@
  * time. `isSafeUrl()` in `@core/html-sanitize` is the **enforcement** gate,
  * applied at HTML export time. Both read the scheme through the same
  * `urlScheme()` extractor so the two can never disagree about what a value's
- * scheme is — they differ only in which schemes they accept.
+ * scheme is.
  *
  * Allowlists:
- *   isValidUrl()       — https, http, mailto, tel, local paths and fragments
+ *   isValidUrl()       — explicit local references and the publisher's allowed schemes
  *   isValidImageUrl()  — https, http, data:image/* (inline base64 images)
  */
 
-import { urlScheme } from '@core/html-sanitize'
+import { isSafeUrl, urlScheme } from '@core/html-sanitize'
 
 /**
  * Well-formedness check, kept separate from the scheme decision.
@@ -44,9 +44,12 @@ function parses(v: string): boolean {
  * Returns true if `v` is a safe general-purpose URL for storing in site
  * props (e.g. a link href, a button href).
  *
- * Allows: https:, http:, mailto:, tel:, root/dot-relative paths and fragments.
- * Rejects: javascript:, data:, ftp:, blob:, custom schemes, ambiguous plain text,
+ * Allows http(s), mailto, tel, sms and explicit local paths, queries, or fragments.
+ * Rejects javascript:, data:, ftp:, blob:, custom schemes, ambiguous plain text,
  *          and malformed absolute URLs (`http://`, `https://exa mple.com`)
+ *
+ * The scheme decision is delegated to `isSafeUrl()` so the field can never
+ * reject a link the publisher would render, or accept one it would strip.
  */
 export function isValidUrl(v: string): boolean {
   if (!v) return true
@@ -55,8 +58,7 @@ export function isValidUrl(v: string): boolean {
   if (/\s|\\/.test(v)) return false
   if ((v.startsWith('/') && !v.startsWith('//')) || v.startsWith('#') ||
       v.startsWith('./') || v.startsWith('../') || v.startsWith('?')) return true
-  const scheme = urlScheme(v)
-  if (scheme !== 'https:' && scheme !== 'http:' && scheme !== 'mailto:' && scheme !== 'tel:') return false
+  if (urlScheme(v) === null || !isSafeUrl(v)) return false
   return parses(v)
 }
 
