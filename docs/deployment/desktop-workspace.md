@@ -11,6 +11,12 @@ The website library renders the Toolcraft Pixel Field behind its controls. Reduc
 - The toolbar opens the library, switches between tabs, navigates history and opens the public preview of a site in another tab. The library retains sites between launches. Each site gets its own persistent browser session.
 - A local site starts on its assigned loopback port when opened. Exiting Workspace shuts down the servers it started. Copy the complete site subfolder with the app closed to back up its files. The list of connections lives in the Electron user-data directory.
 
+## Desktop updates
+
+Open **Settings → Updates** in a site tab or use the Workspace toolbar gear. Choose **Nach Updates suchen** to check stable desktop releases for this operating system and CPU. Workspace downloads the selected installer and checks its SHA-256 digest before enabling installation.
+
+Windows opens the setup wizard. Linux replaces the running AppImage and restarts Workspace. On macOS, open the verified disk image and drag Workspace into Applications. For the first upgrade from 0.1.4, download the installer from the GitHub release.
+
 ## Build on Windows x64
 
 From the repository root with the project's pinned Bun version installed:
