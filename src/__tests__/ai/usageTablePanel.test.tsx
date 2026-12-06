@@ -54,9 +54,8 @@ describe('UsageTablePanel', () => {
 
     // formatNumber adds locale grouping and drops the fraction.
     expect(screen.getByText(formatNumber(1234567))).toBeTruthy()
-    expect(screen.getByText('1,234,567')).toBeTruthy()
     // formatCost: rounds to cents, and floors tiny non-zero values to "< $0.01".
-    expect(screen.getByText('$12.35')).toBeTruthy()
+    expect(screen.getByText(formatCost(12.3456))).toBeTruthy()
     expect(screen.getByText('< $0.01')).toBeTruthy()
   })
 

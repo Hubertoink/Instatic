@@ -28,7 +28,8 @@
 
 import { describe, test, expect } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'fs'
-import { extname, join, relative } from 'path'
+import { extname, join } from 'path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 import { sqliteMigrations } from '../../../server/db/migrations-sqlite'
 
 const PROJECT_ROOT = join(import.meta.dir, '../../../')
@@ -93,7 +94,7 @@ export function findTimestampWriteViolations(
 describe('Timestamp writes — bind nowIso(), never stamp with current_timestamp', () => {
   test('no file under server/ stamps a column with current_timestamp, and DDL defaults sit on *_at columns', () => {
     const violations = walk(SCAN_ROOT).flatMap((file) => {
-      const rel = relative(PROJECT_ROOT, file)
+      const rel = relativeSourcePath(PROJECT_ROOT, file)
       return findTimestampWriteViolations(readFileSync(file, 'utf8'), rel, { dml: !MIGRATION_FILES.has(rel) })
     })
 

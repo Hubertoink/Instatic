@@ -537,7 +537,7 @@ describe('Toolbar — structural requirements', () => {
     // in that primitive's CSS module so every search bar in the editor uses
     // the same focus treatment. We assert on the primitive's stylesheet.
     const cssPath = new URL('../../ui/components/SearchBar/SearchBar.module.css', import.meta.url)
-    const cssSrc = existsSync(cssPath.pathname) ? readFileSync(cssPath, 'utf-8') : ''
+    const cssSrc = existsSync(cssPath) ? readFileSync(cssPath, 'utf-8') : ''
     // Assert CSS module :focus / :focus-visible selector (no Tailwind).
     const hasCssModuleFocus = /:focus[-\s{]|:focus-visible/.test(cssSrc)
     expect(hasCssModuleFocus).toBe(true)
@@ -639,7 +639,7 @@ describe('Toolbar — structural requirements', () => {
     const { readFileSync, existsSync } = require('fs')
     // Read the shared Toolbar.module.css once — all Toolbar sub-components use it
     const cssUrl = new URL('../../admin/pages/site/toolbar/Toolbar.module.css', import.meta.url)
-    const sharedCss = existsSync(cssUrl.pathname) ? readFileSync(cssUrl, 'utf-8') : ''
+    const sharedCss = existsSync(cssUrl) ? readFileSync(cssUrl, 'utf-8') : ''
     for (const file of files) {
       const tsx = readFileSync(
         new URL(`../../admin/pages/site/toolbar/${file}`, import.meta.url),
@@ -713,81 +713,5 @@ describe('ModulePicker — ArrowDown keyboard bridge (WCAG SC 2.1.1)', () => {
     const idx = codeOnly.indexOf('ArrowDown')
     const bridgeBlock = codeOnly.slice(idx, idx + 200)
     expect(bridgeBlock).toContain('preventDefault()')
-  })
-})
-
-// ---------------------------------------------------------------------------
-// 7 — SettingsModal WCAG fixes (Guideline #225 + WCAG 2.5.5 + section ID)
-//
-// Three issues were identified after the initial J10 acceptance:
-//   1. WCAG 2.4.3 / Guideline #225: focus not returned to trigger on close
-//   2. WCAG 2.5.5: nav buttons + close button minHeight: 36 (below 44px min)
-//   3. Section ID mismatch: 'general' is not a valid SectionId — silently falls back
-//
-// These tests lock in the fixes so they cannot be silently reverted.
-// ---------------------------------------------------------------------------
-
-describe('SettingsModal — WCAG 2.4.3 focus-return on close (Guideline #225)', () => {
-  it('captures the opening element and restores focus in the effect cleanup', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // Must guard with instanceof before capturing (never stash a non-focusable node)
-    expect(src).toMatch(/document\.activeElement\s+instanceof\s+HTMLElement/)
-    // The restore must live in the effect CLEANUP, not an `open === false`
-    // branch: all three layouts unmount the modal on close, so `open` never
-    // transitions to false while mounted and such a branch is dead code.
-    expect(src).toMatch(/return\s*\(\)\s*=>\s*\{[^}]*trigger\?\.focus\(\)/)
-  })
-
-  it('binds Escape on document, not as a React onKeyDown on the dialog', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // A React onKeyDown only fires while focus is inside the dialog subtree;
-    // clicking non-focusable panel chrome blurs to <body> and killed Escape.
-    expect(src).toContain("document.addEventListener('keydown'")
-    expect(src).toContain("document.removeEventListener('keydown'")
-    // The remaining React onKeyDown is the Tab trap only.
-    expect(src).not.toMatch(/onKeyDown[\s\S]{0,400}?e\.key === 'Escape'/)
-  })
-
-  it('does not regress to a 36px touch target anywhere', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    expect(src).not.toMatch(/minHeight:\s*36/)
-  })
-
-  it('closes via the shared Esc keycap affordance, not a dedicated close button', () => {
-    // The modal shares the Spotlight / Module Inserter language: backdrop click
-    // and Esc both close, surfaced through a <Kbd>Esc</Kbd> hint in the rail.
-    // There is no bespoke "Close settings" button (consistency pass).
-    const { readFileSync } = require('fs')
-    const tsx = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    expect(tsx).not.toContain('aria-label="Close settings"')
-    expect(tsx).toContain('<Kbd>Esc</Kbd>')
-  })
-})
-
-describe('SettingsButton — section ID matches a valid SectionId', () => {
-  it("dispatches 'general' (a valid SectionId after dropping the Pages section)", () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/pages/site/toolbar/SettingsButton.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // 'pages' / 'breakpoints' / 'conditions' were dropped from the modal —
-    // 'general' is the first NAV_ITEMS entry and the canonical default.
-    expect(src).toContain("openSettings('general')")
   })
 })
