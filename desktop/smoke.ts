@@ -44,8 +44,9 @@ try {
     const ext = { win: 'exe', mac: 'dmg', linux: 'AppImage' }[platform]
     const version = '999.0.0'
     const arch = platform === 'linux' && process.arch === 'x64' ? 'x86_64' : process.arch
-    const name = process.env.DESKTOP_TEST_RELEASE_ASSET?.replace(app.getVersion(), version)
-      ?? 'Instatic-Workspace-' + version + '-' + platform + '-' + arch + '.' + ext
+    const name =
+      process.env.DESKTOP_TEST_RELEASE_ASSET?.replace(app.getVersion(), version) ??
+      'Instatic-Workspace-' + version + '-' + platform + '-' + arch + '.' + ext
     let checks = 0
     globalThis.fetch = (async (input, init) => {
       const url = String(input)
@@ -71,17 +72,7 @@ try {
       return originalFetch(input, init)
     }) as typeof fetch
   })
-  await page.getByRole('button', { name: 'Einstellungen · Updates' }).click()
-  const updateDialog = page.getByRole('dialog', { name: 'Workspace-Updates' })
-  await updateDialog.getByText('Nach Updates suchen').click()
-  await expect(updateDialog.getByRole('status')).toContainText('aktuelle Version')
-  await updateDialog.getByText('Nach Updates suchen').click()
-  await updateDialog.getByText('Update herunterladen').click()
-  await expect(updateDialog.getByRole('status')).toContainText('Prüfsumme')
-  await updateDialog.getByText('Nach Updates suchen').click()
-  await updateDialog.getByText('Update herunterladen').click()
-  await expect(updateDialog.getByRole('status')).toContainText('Download geprüft')
-  await updateDialog.getByRole('button', { name: 'Updates schließen' }).click()
+  await expect(page.getByRole('button', { name: 'Einstellungen · Updates' })).toHaveCount(0)
   const field = page.locator('canvas[aria-hidden="true"]')
   const pixels = () => field.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -206,9 +197,55 @@ try {
       }, site.id),
     )
     .toBe(true)
+  await expect
+    .poll(() =>
+      app
+        .context()
+        .pages()
+        .some((p) => p.url().endsWith('#updates')),
+    )
+    .toBe(true)
+  const overlay = app
+    .context()
+    .pages()
+    .find((p) => p.url().endsWith('#updates'))!
+  const updateDialog = overlay.getByRole('dialog', { name: 'Workspace-Updates' })
   await expect(updateDialog).toBeVisible()
-  await updateDialog.getByRole('button', { name: 'Updates schließen' }).click()
-  await expect.poll(async () => (await state()).active).not.toBe('')
+  const originalTab = (await state()).tabs[0].id
+  expect((await state()).active).toBe(originalTab)
+  expect(
+    await app.evaluate(({ BrowserWindow, WebContentsView }) => {
+      const layers = BrowserWindow.getAllWindows()[0].contentView.children.filter(
+        (child): child is Electron.WebContentsView => child instanceof WebContentsView,
+      )
+      return layers.slice(-2).map((view) => view.webContents.getURL())
+    }),
+  ).toEqual([expect.stringContaining(origin + '/admin'), expect.stringMatching(/#updates$/)])
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('aktuelle Version')
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await updateDialog.getByText('Update herunterladen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('Prüfsumme')
+  await updateDialog.getByText('Nach Updates suchen').click()
+  await updateDialog.getByText('Update herunterladen').click()
+  await expect(updateDialog.getByRole('status')).toContainText('Download geprüft')
+  await app.evaluate(({ webContents }) => {
+    const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith('#updates'))!
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+  })
+  await expect.poll(async () => (await state()).updatesOpen).toBe(false)
+  expect((await state()).active).toBe(originalTab)
+  expect(
+    await app.evaluate(async ({ webContents, session }, id) => {
+      const wc = webContents
+        .getAllWebContents()
+        .find((w) => w.session === session.fromPartition('persist:site-' + id))
+      return wc?.executeJavaScript(
+        'Boolean(document.querySelector("[data-testid=settings-modal] [data-workspace-updates]"))',
+      )
+    }, site.id),
+  ).toBe(true)
   await page.getByRole('button', { name: 'Website in neuem Vorschau-Tab öffnen' }).click()
   await expect.poll(async () => (await state()).tabs.length).toBe(2)
   await page.getByRole('button', { name: 'Meine Websites', exact: true }).click()

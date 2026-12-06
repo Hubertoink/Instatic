@@ -13,7 +13,7 @@ The website library renders the Toolcraft Pixel Field behind its controls. Reduc
 
 ## Desktop updates
 
-Open **Settings → Updates** in a site tab or use the Workspace toolbar gear. Choose **Nach Updates suchen** to check stable desktop releases for this operating system and CPU. Workspace downloads the selected installer and checks its SHA-256 digest before enabling installation.
+Open **Settings → Updates** in a site tab. The update dialog opens over Settings. Closing it returns you to the same settings section. Choose **Nach Updates suchen** to check stable desktop releases for this operating system and CPU. Workspace downloads the selected installer and checks its SHA-256 digest before enabling installation.
 
 Windows opens the setup wizard. Linux replaces the running AppImage and restarts Workspace. On macOS, open the verified disk image and drag Workspace into Applications. For the first upgrade from 0.1.4, download the installer from the GitHub release.
 

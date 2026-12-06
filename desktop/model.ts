@@ -53,7 +53,6 @@ export type Action =
   | 'back'
   | 'forward'
   | 'reload'
-  | 'updates-open'
   | 'updates-close'
   | 'updates-check'
   | 'updates-download'

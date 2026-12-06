@@ -10,18 +10,61 @@ import { LocalServers, makeSite } from './local'
 import { Updates } from './updates'
 
 const updates = new Updates(notify)
-let updatesOpen = false
-let returnToTab = ''
-function openUpdates() {
-  if (updatesOpen) return
-  returnToTab = active
-  updatesOpen = true
-  select('')
+let updateView: WebContentsView | undefined
+
+function closeUpdates() {
+  const view = updateView
+  if (!view) return
+  updateView = undefined
+  if (!win.isDestroyed()) win.contentView.removeChildView(view)
+  if (!view.webContents.isDestroyed()) view.webContents.close()
+  const siteContents = tabs.get(active)?.view.webContents
+  if (!win.isDestroyed() && siteContents && !siteContents.isDestroyed()) siteContents.focus()
+  notify()
+}
+
+async function openUpdates() {
+  if (updateView) return
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: join(output, 'preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  updateView = view
+  view.setBackgroundColor('#00000000')
+  const wc = view.webContents
+  wc.on('will-navigate', (event) => event.preventDefault())
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  wc.on('render-process-gone', () => {
+    if (updateView === view) closeUpdates()
+  })
+  try {
+    await wc.loadURL(updatePage)
+    if (updateView !== view) return
+    const [width, height] = win.getContentSize()
+    view.setBounds({ x: 0, y: 0, width, height })
+    win.contentView.addChildView(view)
+    wc.focus()
+    notify()
+  } catch (error) {
+    if (updateView === view) {
+      closeUpdates()
+      void dialog.showMessageBox(win, {
+        type: 'error',
+        message: 'Der Update-Dialog konnte nicht geöffnet werden.',
+        detail: String(error),
+      })
+    }
+  }
 }
 
 const barHeight = 34
 const output = join(app.getAppPath(), 'out')
 const shellPage = pathToFileURL(join(output, 'shell', 'index.html')).href
+const updatePage = shellPage + '#updates'
 const servers = new LocalServers(
   app.isPackaged ? join(process.resourcesPath, 'cms') : join(app.getAppPath(), 'runtime'),
 )
@@ -51,15 +94,19 @@ function snapshot(): Snapshot {
     tabs: entries,
     active,
     folder: parentFolder,
-    updatesOpen,
+    updatesOpen: Boolean(updateView),
     update: updates.state,
     mac: process.platform === 'darwin',
   }
 }
 function notify() {
-  if (!win.isDestroyed()) win.webContents.send('workspace:state', snapshot())
+  if (win.isDestroyed()) return
+  const state = snapshot()
+  win.webContents.send('workspace:state', state)
+  updateView?.webContents.send('workspace:state', state)
 }
 function select(id: string) {
+  closeUpdates()
   const old = tabs.get(active)
   if (old) win.contentView.removeChildView(old.view)
   const tab = tabs.get(id)
@@ -137,7 +184,10 @@ async function tabFor(site: Site, origin: string, url: string) {
     else void external(url)
     return { action: 'deny' }
   })
-  wc.on('did-navigate', notify)
+  wc.on('did-navigate', () => {
+    if (active === id) closeUpdates()
+    notify()
+  })
   wc.on('did-navigate-in-page', notify)
   wc.on('render-process-gone', () => {
     close(id)
@@ -250,8 +300,9 @@ async function start() {
     },
   })
   win.on('resize', () => {
+    const [width, height] = win.getContentSize()
+    updateView?.setBounds({ x: 0, y: 0, width, height })
     if (active) {
-      const [width, height] = win.getContentSize()
       tabs.get(active)?.view.setBounds({
         x: 0,
         y: barHeight,
@@ -264,35 +315,32 @@ async function start() {
     const tab = tabs.get(active)
     if (!tab || event.sender !== tab.view.webContents || event.senderFrame !== event.sender.mainFrame) return
     const location = new URL(event.senderFrame.url)
-    if (location.origin === tab.origin && /^\/admin(?:\/|$)/.test(location.pathname)) openUpdates()
+    if (location.origin === tab.origin && /^\/admin(?:\/|$)/.test(location.pathname)) void openUpdates()
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   ipcMain.handle('workspace:run', async (event, action: unknown, payload: unknown = {}) => {
-    if (
-      event.sender !== win.webContents ||
-      event.senderFrame !== win.webContents.mainFrame ||
-      event.senderFrame.url !== shellPage
-    )
+    const isOverlay = event.sender === updateView?.webContents && event.senderFrame?.url === updatePage
+    const isShell = event.sender === win.webContents && event.senderFrame?.url === shellPage
+    if ((!isOverlay && !isShell) || event.senderFrame !== event.sender.mainFrame)
       throw Error('Unbekannter Absender.')
+    const updateAction = ['updates-check', 'updates-download', 'updates-install', 'updates-close'].includes(
+      String(action),
+    )
+    if (action !== 'state' && (isOverlay !== updateAction || (isShell && updateView)))
+      throw Error('Ungültige Aktion.')
     if (!Value.Check(Type.Record(Type.String(), Type.String()), payload)) throw Error('Ungültige Eingabe.')
     const selected = tabs.get(active)?.view.webContents
     switch (action) {
-      case 'updates-open':
-        openUpdates()
-        break
       case 'updates-close':
-        updatesOpen = false
-        select(returnToTab)
-        returnToTab = ''
+        closeUpdates()
         break
       case 'updates-check':
       case 'updates-download':
       case 'updates-install':
-        if (updatesOpen)
-          await updates.run(
-            action === 'updates-check' ? 'check' : action === 'updates-download' ? 'download' : 'install',
-          )
+        await updates.run(
+          action === 'updates-check' ? 'check' : action === 'updates-download' ? 'download' : 'install',
+        )
         break
       case 'state':
         break
@@ -358,6 +406,7 @@ else {
     if (stopping) return
     event.preventDefault()
     stopping = true
+    closeUpdates()
     for (const { view } of tabs.values()) if (!view.webContents.isDestroyed()) view.webContents.close()
     tabs.clear()
     void servers.stop().finally(() => app.quit())

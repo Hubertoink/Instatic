@@ -295,6 +295,12 @@ body {
   background: var(--bg-surface-4);
   color: var(--text-bright);
 }
+body:has(.updateDialog) {
+  background: transparent;
+}
+.updateDialog::backdrop {
+  background: rgb(0 0 0 / 24%);
+}
 .updateDialog {
   background: var(--bg-surface-2);
 }
