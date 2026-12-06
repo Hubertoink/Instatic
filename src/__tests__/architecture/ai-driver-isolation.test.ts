@@ -31,8 +31,9 @@
  */
 
 import { describe, it, expect } from 'bun:test'
-import { readdirSync, readFileSync, statSync, existsSync } from 'fs'
-import { join, extname, relative } from 'path'
+import { readdirSync, readFileSync, existsSync } from 'fs'
+import { join, extname } from 'path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 
 const REPO_ROOT = join(import.meta.dir, '../../../')
 const SCAN_DIRS = ['src', 'server']
@@ -98,39 +99,32 @@ const RULES: PackageRule[] = [
 function collectFiles(dir: string): string[] {
   const out: string[] = []
   if (!existsSync(dir)) return out
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
     // Don't scan node_modules or build output.
-    if (entry === 'node_modules' || entry === '.tmp' || entry === 'dist') continue
-    const stat = statSync(full)
-    if (stat.isDirectory()) {
+    if (entry.name === 'node_modules' || entry.name === '.tmp' || entry.name === 'dist') continue
+    if (entry.isDirectory()) {
       out.push(...collectFiles(full))
-    } else if (['.ts', '.tsx', '.js', '.mts', '.mjs'].includes(extname(entry))) {
+    } else if (['.ts', '.tsx', '.js', '.mts', '.mjs'].includes(extname(entry.name))) {
       // Skip every architecture-gate test file — gates routinely embed the
       // forbidden literals in their own scan regex.
-      if (full.includes('/__tests__/architecture/')) continue
+      if (relativeSourcePath(REPO_ROOT, full).includes('/__tests__/architecture/')) continue
       out.push(full)
     }
   }
   return out
 }
 
-function repoRelative(absPath: string): string {
-  return relative(REPO_ROOT, absPath).replaceAll('\\', '/')
-}
-
 describe('ai-driver-isolation gate', () => {
-  const allFiles = SCAN_DIRS.flatMap((d) => collectFiles(join(REPO_ROOT, d)))
+  const sources = SCAN_DIRS.flatMap((dir) => collectFiles(join(REPO_ROOT, dir)))
+    .map((file) => ({ rel: relativeSourcePath(REPO_ROOT, file), content: readFileSync(file, 'utf8') }))
 
   for (const rule of RULES) {
     it(`${rule.label}: only allowed files import it`, () => {
       const violations: string[] = []
-      for (const file of allFiles) {
-        const rel = repoRelative(file)
+      for (const { rel, content } of sources) {
         if (rule.allowed.includes(rel)) continue
         if (rule.allowedPrefixes?.some((p) => rel.startsWith(p))) continue
-        let content: string
-        try { content = readFileSync(file, 'utf8') } catch { continue }
         if (rule.importRe.test(content)) {
           violations.push(rel)
         }

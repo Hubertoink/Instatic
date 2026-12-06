@@ -16,7 +16,8 @@
  */
 import { describe, expect, it } from 'bun:test'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { extname, join, relative } from 'node:path'
+import { extname, join } from 'node:path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 
 const ROOT = join(import.meta.dir, '../../..')
 
@@ -110,7 +111,7 @@ describe('branch-scope-repositories', () => {
     const offenders: string[] = []
     for (const root of RAW_SQL_SCAN_ROOTS) {
       for (const full of collectFiles(join(ROOT, root))) {
-        const rel = relative(ROOT, full)
+        const rel = relativeSourcePath(ROOT, full)
         if (RAW_SQL_EXEMPT_PREFIXES.some((prefix) => rel.startsWith(prefix))) continue
         if (RAW_SQL_ALLOWLIST.has(rel)) continue
         const source = readFileSync(full, 'utf8')
@@ -126,7 +127,7 @@ describe('branch-scope-repositories', () => {
     const roots = ['server', 'src'].map((root) => join(ROOT, root))
     for (const root of roots) {
       for (const full of collectFiles(root)) {
-        const rel = relative(ROOT, full)
+        const rel = relativeSourcePath(ROOT, full)
         if (rel === 'src/core/branches/ids.ts') continue
         const source = readFileSync(full, 'utf8')
         if (/\$\{\s*(?:scope\.)?branchId\s*\}:\$\{/.test(source)) offenders.push(rel)

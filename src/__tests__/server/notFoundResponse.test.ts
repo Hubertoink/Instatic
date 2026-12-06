@@ -12,7 +12,7 @@
  *     bare JSON 404 takes over), and nothing is cached.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DbClient, DbResult } from '../../../server/db'
@@ -157,10 +157,10 @@ describe('renderNotFoundResponse — Layer A baked artefact', () => {
 
   beforeEach(async () => {
     uploadsDir = await mkdtemp(join(tmpdir(), 'instatic-404-'))
-    const slotDir = join(uploadsDir, 'published', 'a')
+    const slotDir = join(uploadsDir, 'published', 'b')
     await mkdir(slotDir, { recursive: true })
     await writeFile(join(slotDir, '404.html'), '<!DOCTYPE html><h1>baked 404</h1>', 'utf-8')
-    await symlink('a', join(uploadsDir, 'published', 'current'))
+    await writeFile(join(uploadsDir, 'published', 'current'), 'b')
   })
 
   afterEach(async () => {
@@ -180,7 +180,7 @@ describe('renderNotFoundResponse — Layer A baked artefact', () => {
   })
 
   it('falls through to the live render when the artefact is missing', async () => {
-    await rm(join(uploadsDir, 'published', 'a', '404.html'))
+    await rm(join(uploadsDir, 'published', 'b', '404.html'))
     const db = makeFakeDb(makeSnapshot(true))
     const res = await renderNotFoundResponse(db, new URL('http://localhost/nope'), uploadsDir)
     expect(res?.status).toBe(404)

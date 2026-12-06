@@ -1,22 +1,16 @@
-import { describe, expect, it } from 'bun:test'
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
-import { extname, join } from 'path'
+import { beforeAll, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 
-const SRC_ROOT = join(import.meta.dir, '../../')
+const SRC_ROOT = join(import.meta.dir, '../..')
 
-function collectFiles(dir: string, exts = ['.ts', '.tsx']): string[] {
-  const results: string[] = []
-  if (!existsSync(dir)) return results
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
-    const stat = statSync(full)
-    if (stat.isDirectory()) {
-      results.push(...collectFiles(full, exts))
-    } else if (exts.includes(extname(entry))) {
-      results.push(full)
-    }
-  }
-  return results
+function readSources(directory: string) {
+  const sources = new Bun.Glob('**/*.{ts,tsx}').scanSync({ cwd: join(SRC_ROOT, directory), absolute: true })
+  return Array.from(sources, (file) => ({
+    path: 'src/' + relativeSourcePath(SRC_ROOT, file),
+    source: readFileSync(file, 'utf8'),
+  }))
 }
 
 function lineNumberFor(source: string, index: number): number {
@@ -24,15 +18,21 @@ function lineNumberFor(source: string, index: number): number {
 }
 
 describe('Admin router usage', () => {
+  let admin: ReturnType<typeof readSources>
+  let coreAndModules: ReturnType<typeof readSources>
+
+  beforeAll(() => {
+    admin = readSources('admin')
+    coreAndModules = [...readSources('core'), ...readSources('modules')]
+  }, 30_000)
+
   it('admin UI does not hard-navigate to internal /admin routes with raw anchors', () => {
-    const files = collectFiles(join(SRC_ROOT, 'admin'))
     const violations: string[] = []
     const rawAdminHrefRe = /\bhref\s*=\s*(?:"\/admin\b|'\/admin\b|{\s*["']\/admin\b)/g
 
-    for (const file of files) {
-      const source = readFileSync(file, 'utf8')
+    for (const { path, source } of admin) {
       for (const match of source.matchAll(rawAdminHrefRe)) {
-        violations.push(`${file.replace(SRC_ROOT, 'src/')}:${lineNumberFor(source, match.index ?? 0)}`)
+        violations.push(`${path}:${lineNumberFor(source, match.index ?? 0)}`)
       }
     }
 
@@ -47,19 +47,14 @@ describe('Admin router usage', () => {
   })
 
   it('admin, core, and modules do not import react-router-dom', () => {
-    const files = [
-      ...collectFiles(join(SRC_ROOT, 'admin')),
-      ...collectFiles(join(SRC_ROOT, 'core')),
-      ...collectFiles(join(SRC_ROOT, 'modules')),
-    ]
-    const violations = files.filter((file) =>
-      /from\s+['"]react-router-dom['"]/.test(readFileSync(file, 'utf8')),
+    const violations = [...admin, ...coreAndModules].filter(({ source }) =>
+      /from\s+['"]react-router-dom['"]/.test(source),
     )
 
     if (violations.length > 0) {
       throw new Error(
         'Use the in-house admin router instead of react-router-dom:\n' +
-          violations.map((file) => `  ${file.replace(SRC_ROOT, 'src/')}`).join('\n'),
+          violations.map(({ path }) => `  ${path}`).join('\n'),
       )
     }
 
@@ -67,18 +62,14 @@ describe('Admin router usage', () => {
   })
 
   it('core and modules do not import the admin router', () => {
-    const files = [
-      ...collectFiles(join(SRC_ROOT, 'core')),
-      ...collectFiles(join(SRC_ROOT, 'modules')),
-    ]
-    const violations = files.filter((file) =>
-      /from\s+['"](?:@admin\/lib\/routing|(?:[./]+)admin\/lib\/routing)['"]/.test(readFileSync(file, 'utf8')),
+    const violations = coreAndModules.filter(({ source }) =>
+      /from\s+['"](?:@admin\/lib\/routing|(?:[./]+)admin\/lib\/routing)['"]/.test(source),
     )
 
     if (violations.length > 0) {
       throw new Error(
         'Core engine and published modules must not depend on admin routing:\n' +
-          violations.map((file) => `  ${file.replace(SRC_ROOT, 'src/')}`).join('\n'),
+          violations.map(({ path }) => `  ${path}`).join('\n'),
       )
     }
 

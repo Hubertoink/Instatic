@@ -9,9 +9,10 @@
 import { describe, it, expect, beforeEach } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, extname } from 'path'
+import { relativeSourcePath } from '../helpers/relativeSourcePath'
 import { useEditorStore } from '@site/store/store'
 
-const SRC_ROOT = new URL('../../', import.meta.url).pathname.replace(/\/$/, '')
+const SRC_ROOT = join(import.meta.dir, '../..')
 
 function collectSourceFiles(dir: string): string[] {
   const files: string[] = []
@@ -32,10 +33,6 @@ function stripComments(src: string): string {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/[^\n]*/g, '')
-}
-
-function relPath(filePath: string): string {
-  return filePath.replace(`${SRC_ROOT}/`, '')
 }
 
 function resetPanels() {
@@ -61,7 +58,7 @@ describe('Zustand selector stability', () => {
 
         const context = lines.slice(Math.max(0, index - 5), index + 1).join('\n')
         if (context.includes('useEditorStore')) {
-          violations.push(`${relPath(filePath)}:${index + 1}: ${line.trim()}`)
+          violations.push(`${relativeSourcePath(SRC_ROOT, filePath)}:${index + 1}: ${line.trim()}`)
         }
       })
     }

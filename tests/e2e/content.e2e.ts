@@ -6,6 +6,7 @@ import {
   ANONYMOUS_STATE,
   OWNER,
   canvasFrame,
+  completeSetupOrLogin,
   completeStepUp,
   insertModuleViaPicker,
   insertNotchModule,
@@ -180,7 +181,8 @@ test.describe('content', () => {
       const suffix = Date.now().toString(36)
 
       await test.step('author and publish the Posts template live preview renders through', async () => {
-        await createPublishedPostsTemplate(page, suffix)
+        await createPostsBodyTemplate(page, suffix)
+        await publishDraft(page)
       })
 
       const savedTitle = `E2E Live Preview ${suffix}`
@@ -275,15 +277,22 @@ test.describe('content', () => {
       })
     })
 
-    test('persists and publishes formatted rich body content (BUILDER-008)', async ({
+    test('persists and publishes formatted rich body content (BUILDER-008)', { tag: '@publish-smoke' }, async ({
       page,
       browser,
     }) => {
-      await login(page)
+      test.setTimeout(120_000)
+      await completeSetupOrLogin(page)
       const suffix = Date.now().toString(36)
 
-      await test.step('author and publish the Posts template for the public entry route', async () => {
-        await createPublishedPostsTemplate(page, suffix)
+      await test.step('recover from a failed site publish and publish the Posts template', async () => {
+        await createPostsBodyTemplate(page, suffix)
+        await page.route('**/admin/api/cms/publish', route =>
+          route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } }), { times: 1 })
+        const publish = page.getByTestId('toolbar-publish-btn')
+        await publish.click()
+        await expect(publish).toHaveText('Retry publish')
+        await publishDraft(page)
       })
 
       const title = `E2E Formatted ${suffix}`
@@ -326,13 +335,7 @@ test.describe('content', () => {
       await test.step('publish and verify public semantic HTML', async () => {
         await page.getByRole('button', { name: 'Publish post' }).click()
 
-        const stepUp = page.getByTestId('step-up-dialog')
-        if (await stepUp.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false)) {
-          await page.getByTestId('step-up-password').fill(OWNER.password)
-          await page.getByTestId('step-up-confirm').click()
-          await expect(stepUp).toBeHidden({ timeout: 20_000 })
-        }
-
+        await completeStepUp(page)
         await expect(
           page.getByRole('button', { name: 'Published', exact: true }),
         ).toBeDisabled({ timeout: 20_000 })
@@ -350,6 +353,25 @@ test.describe('content', () => {
             await expect(
               visitor.locator('em').filter({ hasText: italicText }),
             ).toBeVisible()
+          },
+        })
+      })
+
+      await test.step('edit the published post and verify the revision as a visitor', async () => {
+        const revisedTitle = `Revised ${title}`
+        await page.getByRole('textbox', { name: 'Title', exact: true }).fill(revisedTitle)
+        await saveSelectedDraft(page, revisedTitle)
+        const path = `/posts/${slug}`
+        await visitPublicPage(browser, { path, visibleText: title, hiddenText: revisedTitle })
+
+        await page.getByRole('button', { name: 'Publish post', exact: true }).click()
+        await completeStepUp(page)
+        await expect(page.getByRole('button', { name: 'Published', exact: true })).toBeDisabled()
+        await visitPublicPage(browser, {
+          path,
+          assert: async visitor => {
+            await expect(visitor.getByRole('heading', { name: revisedTitle, exact: true })).toBeVisible()
+            await expect(visitor.getByRole('heading', { name: title, exact: true })).toHaveCount(0)
           },
         })
       })
@@ -604,7 +626,7 @@ async function createPostsTemplate(
   await expect(page.getByTestId('document-switcher')).toHaveAttribute('placeholder', templateName)
 }
 
-async function createPublishedPostsTemplate(
+async function createPostsBodyTemplate(
   page: Page,
   suffix: string,
 ): Promise<void> {
@@ -629,7 +651,6 @@ async function createPublishedPostsTemplate(
   await page.getByRole('option', { name: 'Heading 1', exact: true }).click()
   await expect(page.locator('#ctrl-tag')).toHaveValue('Heading 1')
   await insertModuleViaPicker(page, 'base.outlet')
-  await publishDraft(page)
 }
 
 /** The entry's row button in the content explorer list. */

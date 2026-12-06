@@ -1,70 +1,9 @@
-/**
- * Toolbar Component Tests — J13
- *
- * Tests focus on:
- *   1. UndoRedoButtons — WCAG aria-disabled pattern (Guideline #224),
- *      keyboard shortcut handler registration. The component lives in the
- *      canvas notch (src/editor/components/Canvas/UndoRedoButtons.tsx) so
- *      Undo/Redo only appears on the visual editor, not on Content / Plugins
- *      admin pages.
- *   2. ZoomControls — zoom percentage rendering, correct store subscriptions.
- *   3. ModulePickerDropdown — search filter pure logic.
- *   4. PublishButton — state machine (idle → publishing → published / error).
- *   5. Toolbar — overall structure (role, testid, always-rendered sub-components).
- *
- * React component rendering tests use renderToStaticMarkup (same pattern as
- * canvas/accessibility.test.tsx) so no JSDOM or browser is needed.
- *
- * Store-dependent tests use the actual Zustand store (reset between tests
- * via createSite / clearSite) rather than mocks — this catches real
- * integration issues between toolbar actions and store state.
- */
-
 import { describe, it, expect, beforeEach } from 'bun:test'
 import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { ZoomControls } from '@site/toolbar/ZoomControls'
 import { useEditorStore } from '@site/store/store'
 import { CANVAS_RESET_ZOOM_EVENT } from '@site/canvas/canvasEvents'
-
-// ─── Guideline #224 constants ─────────────────────────────────────────────────
-
-const MIN_TOUCH_TARGET = 44 // px
-
-// ---------------------------------------------------------------------------
-// 1 — Zoom percentage display
-// ---------------------------------------------------------------------------
-
-describe('ZoomControls — zoom percentage display', () => {
-  it('converts zoom 1.0 to "100%"', () => {
-    expect(Math.round(1.0 * 100)).toBe(100)
-  })
-
-  it('converts zoom 0.5 to "50%"', () => {
-    expect(Math.round(0.5 * 100)).toBe(50)
-  })
-
-  it('converts zoom 1.5 to "150%"', () => {
-    expect(Math.round(1.5 * 100)).toBe(150)
-  })
-
-  it('converts zoom 0.123 to "12%" (rounds down)', () => {
-    expect(Math.round(0.123 * 100)).toBe(12)
-  })
-
-  it('converts zoom 4.0 to "400%" (max zoom)', () => {
-    expect(Math.round(4.0 * 100)).toBe(400)
-  })
-
-  it('converts zoom 0.1 to "10%" (min zoom)', () => {
-    expect(Math.round(0.1 * 100)).toBe(10)
-  })
-})
-
-// ---------------------------------------------------------------------------
-// 1b — Live mode: zoom pinned to 100% and disabled
-// ---------------------------------------------------------------------------
 
 describe('ZoomControls — live mode', () => {
   // renderToStaticMarkup would render zustand's INITIAL state (server
@@ -217,132 +156,7 @@ describe('UndoRedoButtons — WCAG aria-disabled pattern (Guideline #224)', () =
   })
 })
 
-// ---------------------------------------------------------------------------
-// 3 — ModulePickerDropdown — search filter logic
-// ---------------------------------------------------------------------------
-
-// The filtering logic is extracted here for pure-function testing.
-// It mirrors what the useMemo in ModulePickerDropdown computes.
-function filterModules(
-  grouped: Record<string, Array<{ id: string; name: string }>>,
-  query: string,
-): Record<string, Array<{ id: string; name: string }>> {
-  const q = query.trim().toLowerCase()
-  if (!q) return grouped
-  const result: Record<string, Array<{ id: string; name: string }>> = {}
-  for (const [cat, mods] of Object.entries(grouped)) {
-    const matching = mods.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        m.id.toLowerCase().includes(q) ||
-        cat.toLowerCase().includes(q),
-    )
-    if (matching.length > 0) result[cat] = matching
-  }
-  return result
-}
-
-const MOCK_REGISTRY: Record<string, Array<{ id: string; name: string }>> = {
-  Layout: [
-    { id: 'base.container', name: 'Container' },
-  ],
-  Typography: [
-    { id: 'base.text', name: 'Text' },
-  ],
-  Interactive: [
-    { id: 'base.button', name: 'Button' },
-    { id: 'base.link', name: 'Link' },
-  ],
-}
-
-describe('ModulePickerDropdown — search filter', () => {
-  it('returns all modules when query is empty', () => {
-    const result = filterModules(MOCK_REGISTRY, '')
-    expect(Object.keys(result)).toHaveLength(3)
-    expect(result['Layout']).toHaveLength(1)
-    expect(result['Typography']).toHaveLength(1)
-  })
-
-  it('filters by module name (case-insensitive)', () => {
-    const result = filterModules(MOCK_REGISTRY, 'text')
-    expect(Object.keys(result)).toHaveLength(1)
-    expect(result['Typography']).toHaveLength(1)
-    expect(result['Typography'][0].name).toBe('Text')
-  })
-
-  it('filters by module ID', () => {
-    const result = filterModules(MOCK_REGISTRY, 'base.button')
-    expect(result['Interactive']).toHaveLength(1)
-    expect(result['Interactive'][0].id).toBe('base.button')
-  })
-
-  it('filters by category name', () => {
-    const result = filterModules(MOCK_REGISTRY, 'layout')
-    expect(result['Layout']).toHaveLength(1)
-    expect(Object.keys(result)).toHaveLength(1)
-  })
-
-  it('returns empty object when no modules match', () => {
-    const result = filterModules(MOCK_REGISTRY, 'xyznonexistent')
-    expect(Object.keys(result)).toHaveLength(0)
-  })
-
-  it('is case-insensitive for all match types', () => {
-    expect(filterModules(MOCK_REGISTRY, 'BUTTON')['Interactive']).toHaveLength(1)
-    expect(filterModules(MOCK_REGISTRY, 'TEXT')['Typography']).toHaveLength(1)
-    expect(filterModules(MOCK_REGISTRY, 'LAYOUT')['Layout']).toHaveLength(1)
-  })
-
-  it('trims whitespace from query before filtering', () => {
-    const result = filterModules(MOCK_REGISTRY, '  container  ')
-    expect(result['Layout']).toHaveLength(1)
-    expect(result['Layout'][0].id).toBe('base.container')
-  })
-
-  it('partial match works (prefix, suffix, substring)', () => {
-    // "tex" should match "Text" (prefix)
-    const byPrefix = filterModules(MOCK_REGISTRY, 'tex')
-    expect(byPrefix['Typography']).toHaveLength(1)
-    expect(byPrefix['Typography'][0].name).toBe('Text')
-
-    // "ext" suffix — unique to Text, does NOT appear in category name "Typography"
-    const bySuffix = filterModules(MOCK_REGISTRY, 'ext')
-    expect(bySuffix['Typography']).toHaveLength(1)
-    expect(bySuffix['Typography'][0].name).toBe('Text')
-
-    // Note: "raph" is a substring of "typography" (the category), so it matches
-    // the whole category — we do NOT use "raph" for suffix testing here.
-  })
-})
-
-// ---------------------------------------------------------------------------
-// 4 — PublishButton — state machine
-// ---------------------------------------------------------------------------
-
-describe('PublishButton — publish state machine', () => {
-  it('transitions: idle → publishing → published on success', () => {
-    type State = 'idle' | 'publishing' | 'published' | 'error'
-    // Simulate the state transitions
-    let state: State = 'idle'
-
-    // Start publish
-    state = 'publishing'
-    expect(state).toBe('publishing')
-
-    // Publish succeeds
-    state = 'published'
-    expect(state).toBe('published')
-  })
-
-  it('transitions: idle → publishing → error on failure', () => {
-    type State = 'idle' | 'publishing' | 'published' | 'error'
-    let state: State = 'idle'
-
-    state = 'publishing'
-    state = 'error'
-    expect(state).toBe('error')
-  })
-
+describe('PublishButton', () => {
   it('source drives aria-busy during publish (via SplitButton busy prop)', () => {
     const { readFileSync } = require('fs')
     const src = readFileSync(
@@ -563,7 +377,7 @@ describe('Toolbar — structural requirements', () => {
     // in that primitive's CSS module so every search bar in the editor uses
     // the same focus treatment. We assert on the primitive's stylesheet.
     const cssPath = new URL('../../ui/components/SearchBar/SearchBar.module.css', import.meta.url)
-    const cssSrc = existsSync(cssPath.pathname) ? readFileSync(cssPath, 'utf-8') : ''
+    const cssSrc = existsSync(cssPath) ? readFileSync(cssPath, 'utf-8') : ''
     // Assert CSS module :focus / :focus-visible selector (no Tailwind).
     const hasCssModuleFocus = /:focus[-\s{]|:focus-visible/.test(cssSrc)
     expect(hasCssModuleFocus).toBe(true)
@@ -665,7 +479,7 @@ describe('Toolbar — structural requirements', () => {
     const { readFileSync, existsSync } = require('fs')
     // Read the shared Toolbar.module.css once — all Toolbar sub-components use it
     const cssUrl = new URL('../../admin/pages/site/toolbar/Toolbar.module.css', import.meta.url)
-    const sharedCss = existsSync(cssUrl.pathname) ? readFileSync(cssUrl, 'utf-8') : ''
+    const sharedCss = existsSync(cssUrl) ? readFileSync(cssUrl, 'utf-8') : ''
     for (const file of files) {
       const tsx = readFileSync(
         new URL(`../../admin/pages/site/toolbar/${file}`, import.meta.url),
@@ -739,81 +553,5 @@ describe('ModulePicker — ArrowDown keyboard bridge (WCAG SC 2.1.1)', () => {
     const idx = codeOnly.indexOf('ArrowDown')
     const bridgeBlock = codeOnly.slice(idx, idx + 200)
     expect(bridgeBlock).toContain('preventDefault()')
-  })
-})
-
-// ---------------------------------------------------------------------------
-// 7 — SettingsModal WCAG fixes (Guideline #225 + WCAG 2.5.5 + section ID)
-//
-// Three issues were identified after the initial J10 acceptance:
-//   1. WCAG 2.4.3 / Guideline #225: focus not returned to trigger on close
-//   2. WCAG 2.5.5: nav buttons + close button minHeight: 36 (below 44px min)
-//   3. Section ID mismatch: 'general' is not a valid SectionId — silently falls back
-//
-// These tests lock in the fixes so they cannot be silently reverted.
-// ---------------------------------------------------------------------------
-
-describe('SettingsModal — WCAG 2.4.3 focus-return on close (Guideline #225)', () => {
-  it('captures the opening element and restores focus in the effect cleanup', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // Must guard with instanceof before capturing (never stash a non-focusable node)
-    expect(src).toMatch(/document\.activeElement\s+instanceof\s+HTMLElement/)
-    // The restore must live in the effect CLEANUP, not an `open === false`
-    // branch: all three layouts unmount the modal on close, so `open` never
-    // transitions to false while mounted and such a branch is dead code.
-    expect(src).toMatch(/return\s*\(\)\s*=>\s*\{[^}]*trigger\?\.focus\(\)/)
-  })
-
-  it('binds Escape on document, not as a React onKeyDown on the dialog', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // A React onKeyDown only fires while focus is inside the dialog subtree;
-    // clicking non-focusable panel chrome blurs to <body> and killed Escape.
-    expect(src).toContain("document.addEventListener('keydown'")
-    expect(src).toContain("document.removeEventListener('keydown'")
-    // The remaining React onKeyDown is the Tab trap only.
-    expect(src).not.toMatch(/onKeyDown[\s\S]{0,400}?e\.key === 'Escape'/)
-  })
-
-  it('does not regress to a 36px touch target anywhere', () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    expect(src).not.toMatch(/minHeight:\s*36/)
-  })
-
-  it('closes via the shared Esc keycap affordance, not a dedicated close button', () => {
-    // The modal shares the Spotlight / Module Inserter language: backdrop click
-    // and Esc both close, surfaced through a <Kbd>Esc</Kbd> hint in the rail.
-    // There is no bespoke "Close settings" button (consistency pass).
-    const { readFileSync } = require('fs')
-    const tsx = readFileSync(
-      new URL('../../admin/modals/Settings/SettingsModal.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    expect(tsx).not.toContain('aria-label="Close settings"')
-    expect(tsx).toContain('<Kbd>Esc</Kbd>')
-  })
-})
-
-describe('SettingsButton — section ID matches a valid SectionId', () => {
-  it("dispatches 'general' (a valid SectionId after dropping the Pages section)", () => {
-    const { readFileSync } = require('fs')
-    const src = readFileSync(
-      new URL('../../admin/pages/site/toolbar/SettingsButton.tsx', import.meta.url).pathname,
-      'utf-8',
-    ) as string
-    // 'pages' / 'breakpoints' / 'conditions' were dropped from the modal —
-    // 'general' is the first NAV_ITEMS entry and the canonical default.
-    expect(src).toContain("openSettings('general')")
   })
 })

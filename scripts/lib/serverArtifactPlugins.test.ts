@@ -36,7 +36,7 @@ fs.readFileSync = ((path, ...rest) => {
 async function compileAndRun(name: string, source: string): Promise<string> {
   await mkdir(WORK_DIR, { recursive: true })
   const entry = join(WORK_DIR, `${name}.ts`)
-  const outfile = join(WORK_DIR, `${name}-binary`)
+  const outfile = join(WORK_DIR, `${name}-binary${process.platform === 'win32' ? '.exe' : ''}`)
   await writeFile(entry, source, 'utf-8')
 
   const build = await Bun.build({

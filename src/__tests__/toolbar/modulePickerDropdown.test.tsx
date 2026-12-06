@@ -204,13 +204,19 @@ describe('ModulePickerDropdown — Visual Components', () => {
     expect(screen.queryByRole('dialog', { name: 'Add to canvas' })).toBeNull()
   })
 
-  it('closes the inserter after clicking a module item', () => {
+  it('finds and inserts a module after a search with no matches', () => {
     loadSite([])
     render(<ModulePickerDropdown />)
     const dialog = openInserter()
+    const search = within(dialog).getByRole('searchbox', { name: 'Search modules' })
 
-    const textItem = dialog.querySelector('[data-module-id="base.text"]') as HTMLElement
-    expect(textItem).not.toBeNull()
+    expect(within(dialog).getByRole('button', { name: /^Image\b/i })).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'absent-module-123' } })
+    expect(within(dialog).getByText('No matches')).toBeTruthy()
+    fireEvent.change(search, { target: { value: '  BASE.TEXT  ' } })
+    expect(within(dialog).queryByText('No matches')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: /^Image\b/i })).toBeNull()
+    const textItem = within(dialog).getByRole('button', { name: /^Text\b/i })
     fireEvent.click(textItem)
 
     expect(screen.queryByRole('dialog', { name: 'Add to canvas' })).toBeNull()

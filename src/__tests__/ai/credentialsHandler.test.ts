@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import * as dns from 'node:dns/promises'
 import { createCapabilityTestHarness, readJson, type CapabilityTestHarness } from '../helpers/capabilityHarness'
 import { __resetMasterKeyCacheForTesting } from '../../../server/secrets/masterKey'
 
@@ -294,6 +295,7 @@ describe('AI credential handler', () => {
     expect(metadata.status).toBe(403)
 
     // Non-owner + a public host is fine (mock serves api.openai.com/v1/models).
+    using lookup = spyOn(dns, 'lookup').mockResolvedValue([{ address: '1.1.1.1', family: 4 }])
     const publicRes = await harness.ai('/admin/api/ai/credentials', {
       method: 'POST',
       cookie,
@@ -304,6 +306,7 @@ describe('AI credential handler', () => {
         baseUrl: 'https://api.openai.com',
       },
     })
+    expect(lookup).toHaveBeenCalledWith('api.openai.com', { all: true })
     expect(publicRes.status).toBe(201)
   })
 })

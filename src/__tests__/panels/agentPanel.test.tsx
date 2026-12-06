@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore } from 'zustand/vanilla'
+import { formatNumber } from '@admin/ai/usageFormat'
 import { AgentStoreProvider } from '@admin/ai/AgentStoreContext'
 import { clearModelListCache, type CredentialView } from '@admin/ai/api'
 import { MemoryRouter, useLocation } from '@admin/lib/routing'
@@ -398,7 +399,7 @@ describe('AgentPanel', () => {
     expect(meter.querySelectorAll('[data-filled="true"]')).toHaveLength(2)
     expect(meter.getAttribute('data-tone')).toBe('warning')
     expect(meter.getAttribute('aria-label')).toContain(
-      '48,000 of 128,000 context tokens available (38%)',
+      `${formatNumber(48_000)} of ${formatNumber(128_000)} context tokens available (38%)`,
     )
     expect(meter.compareDocumentPosition(attach) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
@@ -407,7 +408,7 @@ describe('AgentPanel', () => {
     expect(tooltip.textContent).toContain('38% available')
     expect(tooltip.textContent).toContain('80K used')
     expect(tooltip.textContent).toContain('48K available')
-    expect(tooltip.textContent).toContain('12,345')
+    expect(tooltip.textContent).toContain(formatNumber(12_345))
     expect(tooltip.textContent).toContain('< $0.01')
     expect(tooltip.textContent).toContain('$3 in · $15 out')
   })
@@ -424,7 +425,7 @@ describe('AgentPanel', () => {
     expect(meter.querySelectorAll('[data-filled="true"]')).toHaveLength(5)
     expect(meter.getAttribute('data-tone')).toBe('healthy')
     expect(meter.getAttribute('aria-label')).toContain(
-      '128,000 of 128,000 context tokens available (100%)',
+      `${formatNumber(128_000)} of ${formatNumber(128_000)} context tokens available (100%)`,
     )
   })
 

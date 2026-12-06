@@ -489,6 +489,14 @@ describe('prepareInactiveSlot', () => {
 // must replace it with a pointer file.
 // ---------------------------------------------------------------------------
 
+function linkLegacySlotB(uploadsDir: string): Promise<void> {
+  const published = join(uploadsDir, 'published')
+  const current = join(published, 'current')
+  return process.platform === 'win32'
+    ? symlink(join(published, 'b'), current, 'junction')
+    : symlink('b', current, 'dir')
+}
+
 describe('current pointer file + legacy symlink migration', () => {
   it('swapSlot writes a plain file naming the slot, not a symlink', async () => {
     await swapSlot(uploadsDir, 'b')
@@ -502,7 +510,7 @@ describe('current pointer file + legacy symlink migration', () => {
   it('getActiveSlot reads a legacy symlink left by the previous mechanism', async () => {
     const { slotDir } = await prepareInactiveSlot(uploadsDir) // creates published/ + b/
     await writeArtefact(slotDir, '/', '<html>legacy</html>')
-    await symlink('b', join(uploadsDir, 'published', 'current'))
+    await linkLegacySlotB(uploadsDir)
 
     expect(await getActiveSlot(uploadsDir)).toBe('b')
     expect(await readArtefact(uploadsDir, '/')).toBe('<html>legacy</html>')
@@ -511,7 +519,7 @@ describe('current pointer file + legacy symlink migration', () => {
   it('swapSlot replaces a legacy symlink with a pointer file', async () => {
     await prepareInactiveSlot(uploadsDir)
     const currentPath = join(uploadsDir, 'published', 'current')
-    await symlink('b', currentPath)
+    await linkLegacySlotB(uploadsDir)
 
     await swapSlot(uploadsDir, 'a')
 
