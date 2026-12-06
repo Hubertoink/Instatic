@@ -43,7 +43,9 @@ try {
     const platform = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux'
     const ext = { win: 'exe', mac: 'dmg', linux: 'AppImage' }[platform]
     const version = '999.0.0'
-    const name = 'Instatic-Workspace-' + version + '-' + platform + '-' + process.arch + '.' + ext
+    const arch = platform === 'linux' && process.arch === 'x64' ? 'x86_64' : process.arch
+    const name = process.env.DESKTOP_TEST_RELEASE_ASSET?.replace(app.getVersion(), version)
+      ?? 'Instatic-Workspace-' + version + '-' + platform + '-' + arch + '.' + ext
     let checks = 0
     globalThis.fetch = (async (input, init) => {
       const url = String(input)

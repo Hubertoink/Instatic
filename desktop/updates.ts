@@ -50,6 +50,7 @@ export async function latestPackage(
 ): Promise<Package | undefined> {
   const platform = os === 'win32' ? 'win' : os === 'darwin' ? 'mac' : 'linux'
   const extension = { win: 'exe', mac: 'dmg', linux: 'AppImage' }[platform]
+  const packageArch = platform === 'linux' && arch === 'x64' ? 'x86_64' : arch
   let latest = installed
   let asset: Package | undefined
   for (let page = 1; ; page++) {
@@ -68,7 +69,7 @@ export async function latestPackage(
       const match = /^desktop-v(\d+\.\d+\.\d+)$/.exec(release.tag_name)
       if (!match || release.draft || release.prerelease || compare(match[1], latest) <= 0) continue
       const version = match[1]
-      const name = 'Instatic-Workspace-' + version + '-' + platform + '-' + arch + '.' + extension
+      const name = 'Instatic-Workspace-' + version + '-' + platform + '-' + packageArch + '.' + extension
       const file = release.assets.find((a) => a.name === name)
       if (!file) continue
       if (!file.digest || !/^sha256:[a-f0-9]{64}$/.test(file.digest) || file.size <= 0)

@@ -49,6 +49,9 @@ jobs:
         shell: bash
         working-directory: desktop
         run: |
+          packages=(release/Instatic-Workspace-*.${{ matrix.extension }})
+          test "${#packages[@]}" -eq 1 && test -f "${packages[0]}"
+          export DESKTOP_TEST_RELEASE_ASSET="$(basename "${packages[0]}")"
           case "$RUNNER_OS" in
             Windows) export DESKTOP_TEST_EXE="$(cygpath -aw 'release/win-unpacked/Instatic Workspace.exe')" ;;
             macOS)
