@@ -231,7 +231,7 @@ describe('runtime package server reads only real files of the cache entry', () =
   it('answers 404 for a package folder that is a link to a folder outside the cache', async () => {
     const nodeModulesDir = nodeModulesDirForHash(HASH)
     await mkdir(nodeModulesDir, { recursive: true })
-    await symlink(outsideDir, join(nodeModulesDir, 'leak'), 'dir')
+    await symlink(outsideDir, join(nodeModulesDir, 'leak'), process.platform === 'win32' ? 'junction' : 'dir')
     await writeFile(sentinelPathForHash(HASH), '{}', 'utf8')
 
     const response = await serve(`/_instatic/runtime/cache/${HASH}/leak/fake.env`)
@@ -240,15 +240,26 @@ describe('runtime package server reads only real files of the cache entry', () =
     expect(await response?.text()).not.toContain(CANARY)
   })
 
-  it('answers 404 for a file that is a link to a file outside the cache', async () => {
+  it('answers 404 when a file inside a package resolves outside the cache', async () => {
     const packageDir = join(nodeModulesDir(), 'pkg')
     await mkdir(packageDir, { recursive: true })
-    await symlink(join(outsideDir, 'fake.env'), join(packageDir, 'index.js'), 'file')
+    let file = 'index.js'
+    try {
+      await symlink(join(outsideDir, 'fake.env'), join(packageDir, file), 'file')
+    } catch (error) {
+      // Unprivileged Windows cannot create file symlinks. Keep a real package
+      // directory and exercise the same file containment check through a junction.
+      if (process.platform !== 'win32' || !(error instanceof Error) || !('code' in error) || error.code !== 'EPERM') throw error
+      await writeFile(join(outsideDir, 'index.js'), CANARY, 'utf8')
+      await symlink(outsideDir, join(packageDir, 'dist'), 'junction')
+      file = 'dist/index.js'
+    }
     await writeFile(sentinelPathForHash(HASH), '{}', 'utf8')
 
-    const response = await serve(`/_instatic/runtime/cache/${HASH}/pkg/index.js`)
+    const response = await serve(`/_instatic/runtime/cache/${HASH}/pkg/${file}`)
 
     expect(response?.status).toBe(404)
+    expect(await response?.text()).not.toContain(CANARY)
   })
 
   it('still serves a real file of an installed package', async () => {

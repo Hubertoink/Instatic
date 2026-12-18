@@ -36,10 +36,13 @@ describe('site read tools', () => {
     })
     const tool = siteReadTools.find((candidate) => candidate.name === 'site_list_loop_sources')
     if (!tool?.handler) throw new Error('site_list_loop_sources handler is missing')
-    const result = await tool.handler({}, {
-      db: harness.db, userId: 'owner', capabilities: ['site.read'], scope: 'site',
+    const context = {
+      db: harness.db, userId: 'owner', scope: 'site' as const,
       branch: MAIN_SCOPE, conversationId: 'test', snapshot: null, signal: new AbortController().signal,
-    })
+    }
+    const restricted = await tool.handler({}, { ...context, capabilities: ['site.read'] })
+    expect(restricted).toMatchObject({ dataTables: [] })
+    const result = await tool.handler({}, { ...context, capabilities: ['site.read', 'data.custom.tables.read'] })
     expect(result).toMatchObject({
       sources: expect.arrayContaining([expect.objectContaining({ id: 'entry.field' })]),
       dataTables: expect.arrayContaining([

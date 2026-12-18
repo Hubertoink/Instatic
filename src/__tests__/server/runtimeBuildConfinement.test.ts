@@ -119,7 +119,7 @@ describe('site runtime build stays inside the site workspace', () => {
       const nodeModulesDir = join(cacheDir, 'node_modules')
       await mkdir(nodeModulesDir, { recursive: true })
       await writeFile(join(outsideDir, 'package.json'), JSON.stringify({ name: 'leak', main: 'module.js' }), 'utf8')
-      await symlink(outsideDir, join(nodeModulesDir, 'leak'), 'dir')
+      await symlink(outsideDir, join(nodeModulesDir, 'leak'), process.platform === 'win32' ? 'junction' : 'dir')
 
       const site = siteWithEntry(`import data from 'leak'; console.info(data)`)
       const result = await build(
