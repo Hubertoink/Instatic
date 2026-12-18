@@ -160,17 +160,19 @@ describe.skipIf(!POSTGRES_URL)('Manager API: SQLite and Postgres', () => {
     b.close()
   })
 
-  for (const history of ['fork 0.0.21', 'official 0.0.24'] as const) {
-    it(`a ${history} database lands at its own migration level and boot brings it forward`, async () => {
+  for (const history of ['fork 0.0.21', 'fork 0.0.24', 'official 0.0.24'] as const) {
+    it(`${history} database lands at its own migration level and boot brings it forward`, async () => {
       await wipePostgres(url)
       const forkIds = new Set(['031_posts_publication_date', '032_posts_publication_date_from_body', '033_post_type_pinned'])
-      const older = history === 'fork 0.0.21'
-        ? sqliteMigrations.slice(0, sqliteMigrations.findIndex((migration) => migration.id === '032_mail'))
-        : sqliteMigrations.filter((migration) => !forkIds.has(migration.id))
+      const nextMigration = history === 'fork 0.0.21' ? '032_mail' : '047_data_row_versions_site_snapshot_idx'
+      const boundary = sqliteMigrations.findIndex((migration) => migration.id === nextMigration)
+      expect(boundary).toBeGreaterThan(0)
+      const older = sqliteMigrations.slice(0, boundary)
+        .filter((migration) => history !== 'official 0.0.24' || !forkIds.has(migration.id))
       const file = join(root, `${history}.db`)
       const { db: sqlite } = createDbClient(`sqlite:${file}`)
       await runMigrations(sqlite, older)
-      const cells = history === 'fork 0.0.21'
+      const cells = history !== 'official 0.0.24'
         ? { body: '**Veröffentlicht am 08.03.2020**', date: '2021-06-11', pinned: true }
         : { body: '**Veröffentlicht am 08.03.2020**' }
       await sqlite`insert into data_rows (id, table_id, cells_json, slug) values ('old-post', 'posts', ${cells}, 'old-post')`

@@ -77,13 +77,36 @@ function projectItem(
     return { id, fields: { id, value, index } }
   }
 
+  // A repeater item stores its sub-field values under `cells`. Exposing the
+  // cells directly makes the item read like any other entry: bindings say
+  // `currentEntry.heading`, and a nested `entry.field` loop can iterate the
+  // item's own multi-value fields (a block's `images`).
+  //
+  // The whole item stays at `value`, but a sub-field of that name wins: a
+  // "stats" repeater with `label` and `value` sub-fields has to read as
+  // `currentEntry.value`. `cells` stays too, so a token already saved in a
+  // site as `currentEntry.cells.heading` keeps resolving. `id` and `index`
+  // always describe the item itself.
+  const repeaterItem = safeParseValue(RepeaterItemSchema, value)
+  if (repeaterItem.ok) {
+    const { cells } = repeaterItem.value
+    return {
+      id,
+      fields: {
+        value,
+        ...cells,
+        cells,
+        id,
+        index,
+      },
+    }
+  }
+
   if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const repeater = safeParseValue(RepeaterItemSchema, value)
     return {
       id,
       fields: {
         ...(value as Record<string, unknown>),
-        ...(repeater.ok ? repeater.value.cells : {}),
         id,
         value,
         index,
@@ -100,6 +123,8 @@ function projectItem(
  * Media ids are enriched when the caller supplies the publisher/canvas media
  * map. Other primitives remain available as `currentEntry.value`; object
  * members are exposed directly while the original object remains at `value`.
+ * Repeater items (`{ id, cells }`) expose their cells, so a loop nested in a
+ * repeater loop can iterate an item's own multi-value sub-field.
  */
 export function resolveEntryFieldItems(
   value: unknown,

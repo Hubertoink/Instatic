@@ -143,13 +143,14 @@ export function useContentEntryDraft({
       const savedRow = await saveDraft()
       if (!savedRow) return
       const publishedRow = await publishCmsDataRow(savedRow.id)
-      updateSelectedEntry({
-        ...savedRow,
-        status: publishedRow.status,
-        updatedAt: publishedRow.updatedAt,
-        publishedAt: publishedRow.publishedAt,
-        deletedAt: publishedRow.deletedAt,
-      })
+      // The server compares against the new live version and may fill the
+      // post's date. Keep any edits made while the publish was in flight.
+      updateSelectedEntry(publishedRow)
+      if (publishedRow.cells.date !== savedRow.cells.date) {
+        setCustomCells(current => current.date === savedRow.cells.date
+          ? { ...current, date: publishedRow.cells.date }
+          : current)
+      }
       setSaveMessage('published')
     } catch (err) {
       setSaveMessage('error')

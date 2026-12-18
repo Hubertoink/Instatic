@@ -82,8 +82,8 @@ describe('Content native pin draft', () => {
 
   it('saves and publishes the pin through the normal entry lifecycle', async () => {
     const selectedEntry = entry('news')
-    const saved = { ...selectedEntry, cells: { ...selectedEntry.cells, pinned: true } }
-    const published = { ...saved, status: 'published' as const, publishedAt: '2026-01-02T00:00:00.000Z' }
+    const saved = { ...selectedEntry, differsFromPublished: true, cells: { ...selectedEntry.cells, pinned: true } }
+    const published = { ...saved, differsFromPublished: false, cells: { ...saved.cells, date: '2026-01-02' }, status: 'published' as const, publishedAt: '2026-01-02T00:00:00.000Z' }
     const requests: Array<{ url: string; body: string | undefined }> = []
     globalThis.fetch = mock(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input)
@@ -102,6 +102,8 @@ describe('Content native pin draft', () => {
     expect(requests[1]?.url).toEndWith('/publish')
     expect(result.current.saveMessage).toBe('published')
     expect(updateSelectedEntry.mock.calls[0]?.[0].cells.pinned).toBe(true)
+    expect(updateSelectedEntry.mock.calls[1]?.[0]).toEqual(published)
+    expect(result.current.customCells.date).toBe('2026-01-02')
     expect(setError).toHaveBeenCalledWith(null)
   })
 })

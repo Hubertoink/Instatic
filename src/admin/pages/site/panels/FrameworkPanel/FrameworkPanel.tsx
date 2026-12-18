@@ -7,18 +7,22 @@
  * action opens the Manage Core Framework dialog (import / remove / prune),
  * which is mounted once via FrameworkManagerHost.
  */
+import { lazy, Suspense } from 'react'
 import { useEditorStore } from '@site/store/store'
 import { Panel, type DockablePanelProps } from '@admin/shared/Panel'
 import { SegmentedControl } from '@ui/components/SegmentedControl'
 import { Button } from '@ui/components/Button'
 import { SlidersHorizontalIcon } from 'pixel-art-icons/icons/sliders-horizontal'
 import { ColorsPanelBody } from '@site/panels/ColorsPanel'
-import { TypographyTab } from '@site/panels/TypographyPanel'
 import { SpacingTab } from '@site/panels/SpacingPanel'
 import type { FrameworkPanelTab } from '@site/store/slices/uiSlice'
 import { FrameworkHome } from './FrameworkHome'
 import { FrameworkManagerHost } from './FrameworkManagerHost'
 import styles from './FrameworkPanel.module.css'
+
+const TypographyTab = lazy(() =>
+  import('@site/panels/TypographyPanel').then((module) => ({ default: module.TypographyTab })),
+)
 
 const TABS: ReadonlyArray<{ value: FrameworkPanelTab; label: string }> = [
   { value: 'home', label: 'Overview' },
@@ -73,7 +77,11 @@ export function FrameworkPanel({
       <div className={styles.tabBody}>
         {tab === 'home' && <FrameworkHome />}
         {tab === 'colors' && <ColorsPanelBody />}
-        {tab === 'typography' && <TypographyTab />}
+        {tab === 'typography' && (
+          <Suspense fallback={null}>
+            <TypographyTab />
+          </Suspense>
+        )}
         {tab === 'spacing' && <SpacingTab />}
       </div>
 

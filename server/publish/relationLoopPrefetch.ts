@@ -1,7 +1,7 @@
 import { entryFieldContextKey, resolveEntryFieldItems, type LoopItem } from '@core/loops'
-import type { ClosedContent, LoopDirection } from '@core/loops/types'
-import { fetchVisibleDataRowItems } from '@core/loops/sources/dataRows'
-import { logicalIdOf, physicalId, MAIN_BRANCH_ID } from '@core/branches'
+import type { LoopDirection } from '@core/loops/types'
+import { fetchVisibleDataRowItems, type LoopRowAccess } from '@core/loops/sources/dataRows'
+import { logicalIdOf, MAIN_BRANCH_ID } from '@core/branches'
 import type { DbClient } from '../db/client'
 import { getDataTable } from '../repositories/data'
 
@@ -10,7 +10,7 @@ export async function prefetchRelationLoopItems(
   db: DbClient,
   parents: readonly LoopItem[],
   fieldId: string,
-  options: { branchId?: string; drafts?: boolean; offset: number; limit: number; direction?: LoopDirection; closed?: ClosedContent },
+  options: LoopRowAccess & { offset: number; limit: number; direction?: LoopDirection },
 ): Promise<Map<string, LoopItem[]>> {
   const branchId = options.branchId ?? MAIN_BRANCH_ID
   const groups = new Map<string, LoopItem[]>()
@@ -32,10 +32,8 @@ export async function prefetchRelationLoopItems(
       if (Array.isArray(value)) for (const id of value) if (typeof id === 'string') ids.add(id)
     }
     const targetTableId = logicalIdOf(branchId, field.targetTableId)
-    const target = await fetchVisibleDataRowItems(db, targetTableId, options.closed, {
-      tableId: physicalId(branchId, targetTableId),
+    const target = await fetchVisibleDataRowItems(db, targetTableId, options, {
       rowIds: [...ids],
-      drafts: options.drafts ?? branchId !== MAIN_BRANCH_ID,
       orderBy: 'slug', direction: 'asc', limit: ids.size, offset: 0,
     })
     const relatedItems = new Map(target.items.map((item) => [item.id, item]))

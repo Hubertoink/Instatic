@@ -118,6 +118,19 @@ describe('related entry loops', () => {
     expect(loopData.get('inner')?.items).toEqual([])
   })
 
+  it('applies the preview reader’s table permissions to nested relations', async () => {
+    const tree = page()
+    const options = { drafts: true, openTableIds: new Set(['offers']) }
+    const restricted = await prefetchLoopData(tree, makeSite(), fixture.db, undefined, options)
+    expect(restricted.get('outer')?.items).toHaveLength(3)
+    expect(restricted.get('inner')?.items).toEqual([])
+
+    const visitor = await prefetchLoopData(tree, makeSite(), fixture.db, undefined, {
+      ...options, publicTableIds: new Set(['team']),
+    })
+    expect(visitor.get('inner')?.items.map(item => item.fields.title)).toEqual(['MARC', 'NIKO', 'NIKO'])
+  })
+
   it('filters a relation to individual pages before slicing and strips access metadata', async () => {
     const { db } = fixture
     const id = 'page-relations'

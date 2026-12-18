@@ -73,6 +73,7 @@ interface DataRowRow extends UserJoinColumns {
   created_at: string | Date
   updated_at: string | Date
   published_at: string | Date | null
+  differs_from_published: number | null
   scheduled_publish_at: string | Date | null
   deleted_at: string | Date | null
 }
@@ -105,6 +106,7 @@ function mapRow(row: DataRowRow, scope: BranchScope): DataRow {
     createdAt: isoDate(row.created_at),
     updatedAt: isoDate(row.updated_at),
     publishedAt: isoDateOrNull(row.published_at),
+    ...(row.differs_from_published == null ? {} : { differsFromPublished: row.differs_from_published === 1 }),
     scheduledPublishAt: isoDateOrNull(row.scheduled_publish_at),
     deletedAt: isoDateOrNull(row.deleted_at),
   }
@@ -142,6 +144,11 @@ const DATA_ROW_COLUMNS = `data_rows.logical_id,
        data_rows.created_at,
        data_rows.updated_at,
        data_rows.published_at,
+       case when data_rows.status = 'published' and data_rows.active_version_id is not null then (
+         select case when live.slug = data_rows.slug and live.cells_json = data_rows.cells_json then 0 else 1 end
+         from data_row_versions live
+         where live.id = data_rows.active_version_id and live.row_id = data_rows.id
+       ) end as differs_from_published,
        data_rows.scheduled_publish_at,
        data_rows.deleted_at`
 

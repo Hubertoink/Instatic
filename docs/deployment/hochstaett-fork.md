@@ -5,7 +5,28 @@ This fork preserves the locally tested CMS customizations used by the Hochstaett
 - Fork: https://github.com/Hubertoink/Instatic
 - Upstream: https://github.com/CoreBunch/Instatic
 - Initial integration branch: `feat/hochstaett-deployment-baseline`
-- Upstream base: `d1abbefa` (0.0.21)
+- Upstream base: `337b8c59` (includes Instatic `v1.0.0`, `ad68a001`)
+
+## Instatic 1.0.0 integration
+
+The fork retains its three additional migrations and applies the upstream
+migrations through `053_plugin_member_sign_in_requests`. The bridge tests
+exercise upgrades from fork 0.0.21, fork 0.0.24 and official 0.0.24.
+
+- The new publish date controls set `publishedAt`. A post with an empty
+  `date` cell takes the effective publish date on first publication.
+  Existing editorial dates and pinned flags stay intact.
+- Write and Live share the same body schema. Both retain text presets,
+  alignment, captions and media downloads alongside Markdown link titles.
+- Nested relation loops follow the same preview permissions as row loops.
+  Repeater fields remain available in the binding picker.
+- Desktop Workspace has its own version. Its build consumes the matching
+  1.0.0 server archive and verifies the checksum before bundling it.
+
+Before deploying, back up the database, uploads and encryption key together.
+Review the [1.0 release notes](../../CHANGELOG.md) for role permissions and
+private form attachments. Check outbound mail before relying on invitation
+and password reset emails.
 
 ## Upstream 0.0.21 integration
 
@@ -46,7 +67,7 @@ explicitly intended.
 git clone https://github.com/Hubertoink/Instatic.git
 cd Instatic
 git remote add upstream https://github.com/CoreBunch/Instatic.git
-git switch --track origin/feat/hochstaett-deployment-baseline
+git switch main
 ```
 
 Fetch upstream updates and integrate them on a separate review branch. Do not

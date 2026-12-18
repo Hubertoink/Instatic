@@ -1,18 +1,23 @@
 import { getAncestors, type Page } from '@core/page-tree'
 import type { DataField, DataTable } from '@core/data/schemas'
 
-/** Item schema of the closest enclosing repeater loop, if any. */
-export function entryScopeRepeater(page: Page, nodeId: string, tables: readonly DataTable[]): Extract<DataField, { type: 'repeater' }> | undefined {
+type Repeater = Extract<DataField, { type: 'repeater' }>
+
+/** A template can target several post types with the same repeater id. */
+export function entryScopeRepeaters(page: Page, nodeId: string, tables: readonly DataTable[]): Repeater[] {
   const loop = [...getAncestors(page, nodeId)].reverse().find((node) => node.moduleId === 'base.loop')
-  if (loop?.props.sourceId !== 'entry.field') return undefined
+  if (loop?.props.sourceId !== 'entry.field') return []
   const filters = loop.props.filters
-  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) return undefined
+  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) return []
   const fieldId = (filters as Record<string, unknown>).fieldId
-  for (const table of entryScopeTables(page, loop.id, tables)) {
-    const field = table.fields.find((candidate) => candidate.id === fieldId)
-    if (field?.type === 'repeater') return field
-  }
-  return undefined
+  return entryScopeTables(page, loop.id, tables).flatMap(table =>
+    table.fields.filter((field): field is Repeater => field.id === fieldId && field.type === 'repeater'),
+  )
+}
+
+/** Item schema of the closest enclosing repeater loop, if any. */
+export function entryScopeRepeater(page: Page, nodeId: string, tables: readonly DataTable[]): Repeater | undefined {
+  return entryScopeRepeaters(page, nodeId, tables)[0]
 }
 
 /** Tables represented by the entry stack at a node, following relation loops. */
