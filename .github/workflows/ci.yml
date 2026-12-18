@@ -89,7 +89,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test
+      # On hosted Windows runners, SQLite setup and file transfers can take
+      # longer than Bun's five-second default, including in beforeEach hooks.
+      - run: bun test --timeout 20000
 
   publish-smoke:
     name: Publish a post (Chromium)
