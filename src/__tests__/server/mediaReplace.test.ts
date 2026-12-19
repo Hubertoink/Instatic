@@ -59,7 +59,7 @@ describe('replacing a media asset file', () => {
   }
 
   async function originals() {
-    return (await readdir(uploadsDir)).filter((name) => !name.includes('-w')).sort()
+    return (await readdir(uploadsDir)).filter((name) => !/-w\d+\.webp$/.test(name)).sort()
   }
 
   it('keeps the public URL and serves the new bytes from it', async () => {
@@ -92,7 +92,8 @@ describe('replacing a media asset file', () => {
   it('gives plugin ingestion a new URL when the type changes', async () => {
     const before = await uploadRed()
 
-    const after = await acceptReplacementMedia(testDb.db, before.id, input(GREEN_JPEG, 'hero.jpg', 'image/jpeg'), 'new-url')
+    // Original names (and random storage IDs) can contain '-w'.
+    const after = await acceptReplacementMedia(testDb.db, before.id, input(GREEN_JPEG, 'hero-winter.jpg', 'image/jpeg'), 'new-url')
     if (after instanceof Response) throw new Error(await after.text())
 
     expect(after.publicPath).not.toBe(before.publicPath)
