@@ -433,6 +433,8 @@ export const DataRowSchema = Type.Object({
   /** ISO datetime string from DB */
   updatedAt: Type.String(),
   publishedAt: Type.Union([Type.String(), Type.Null()]),
+  /** Derived for published rows with an active version. Absent in older exports. */
+  differsFromPublished: Type.Optional(Type.Boolean()),
   /**
    * Wall-clock ISO datetime at which the publish scheduler should fire
    * `publishDataRow(...)` for this row. Set whenever
@@ -617,44 +619,35 @@ export type SaveDataRowDraftInput = Static<typeof SaveDataRowDraftInputSchema>
 // omitted — keep the payload lean.
 // ---------------------------------------------------------------------------
 
-const DataMetaRepeaterItemFieldSchema = Type.Object({
-  id: Type.String(),
-  label: Type.String(),
-  type: Type.Union([
-    Type.Literal('text'), Type.Literal('longText'), Type.Literal('richText'),
-    Type.Literal('number'), Type.Literal('boolean'),
-    Type.Literal('date'), Type.Literal('dateTime'),
-    Type.Literal('select'), Type.Literal('multiSelect'),
-    Type.Literal('url'), Type.Literal('email'),
-    Type.Literal('media'), Type.Literal('relation'),
-  ]),
-  mediaKind: Type.Optional(Type.Union([
-    Type.Literal('image'), Type.Literal('video'), Type.Literal('any'),
-  ])),
-  allowMultiple: Type.Optional(Type.Boolean()),
-  targetTableSlug: Type.Optional(Type.String()),
-})
+// Page trees and field schemas are document types outside the binding catalog.
+const metaScalarTypes = [
+  Type.Literal('text'), Type.Literal('longText'), Type.Literal('richText'),
+  Type.Literal('number'), Type.Literal('boolean'),
+  Type.Literal('date'), Type.Literal('dateTime'),
+  Type.Literal('select'), Type.Literal('multiSelect'),
+  Type.Literal('url'), Type.Literal('email'),
+  Type.Literal('media'), Type.Literal('relation'),
+] as const
 
-const DataMetaFieldSchema = Type.Object({
+const metaFieldProperties = {
   id: Type.String(),
   label: Type.String(),
-  // NOTE: pageTree and fieldSchema are intentionally excluded — they are
-  // document-level types not surfaced in the instatic binding catalog.
-  type: Type.Union([
-    Type.Literal('text'), Type.Literal('longText'), Type.Literal('richText'),
-    Type.Literal('number'), Type.Literal('boolean'),
-    Type.Literal('date'), Type.Literal('dateTime'),
-    Type.Literal('select'), Type.Literal('multiSelect'),
-    Type.Literal('url'), Type.Literal('email'),
-    Type.Literal('media'), Type.Literal('relation'),
-    Type.Literal('repeater'),
-  ]),
   mediaKind: Type.Optional(Type.Union([
     Type.Literal('image'), Type.Literal('video'), Type.Literal('any'),
   ])),
   allowMultiple: Type.Optional(Type.Boolean()),
   /** Resolved slug of the target table. Relation fields only. */
   targetTableSlug: Type.Optional(Type.String()),
+}
+
+const DataMetaRepeaterItemFieldSchema = Type.Object({
+  ...metaFieldProperties,
+  type: Type.Union([...metaScalarTypes]),
+})
+
+const DataMetaFieldSchema = Type.Object({
+  ...metaFieldProperties,
+  type: Type.Union([...metaScalarTypes, Type.Literal('repeater')]),
   /** Lean item schema for repeater fields. */
   fields: Type.Optional(Type.Array(DataMetaRepeaterItemFieldSchema)),
   itemLabelFieldId: Type.Optional(Type.String()),
@@ -695,5 +688,7 @@ export const DataRowVersionSummarySchema = Type.Object({
   publishedAt: Type.String(),
   publishedByUserId: Type.Union([Type.String(), Type.Null()]),
   publishedByName: Type.Union([Type.String(), Type.Null()]),
+  /** False when the version's content is no longer stored, so Restore has nothing to bring back. */
+  restorable: Type.Boolean(),
 })
 export type DataRowVersionSummary = Static<typeof DataRowVersionSummarySchema>

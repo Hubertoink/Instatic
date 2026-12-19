@@ -24,7 +24,9 @@
  *     Lightbox links open a modal via the publisher runtime and fall back
  *     to the image URL when JavaScript is unavailable.
  *
- * Anchors are normalised to `target="_blank" rel="noopener noreferrer"`.
+ * Links carry no `target` or `rel` here. Which links open in a new tab is
+ * decided by the sanitizer profile each caller renders through
+ * (`src/core/sanitize.ts`), so the rule lives in one place.
  *
  * The grammar supported is the full GFM set:
  *   - ATX headings, fenced and indented code blocks
@@ -99,10 +101,11 @@ marked.use({
     },
   ],
   renderer: {
-    link({ href, tokens, title }) {
+    link({ href, title, tokens }) {
       const inner = this.parser.parseInline(tokens)
       if (title === 'instatic:download') return `<a href="${safeMarkdownUrl(href)}" download>${inner}</a>`
-      return `<a href="${safeMarkdownUrl(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+      const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+      return `<a href="${safeMarkdownUrl(href)}"${titleAttr}>${inner}</a>`
     },
     image({ href, text, title }) {
       const presentation = parseMediaImageTitle(title)

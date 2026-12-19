@@ -10,7 +10,7 @@
  */
 
 export type { LoopDirection, LoopEntitySource, LoopItem } from './types'
-export { entryScopeTables, entryScopeRepeater } from './entryScope'
+export { entryScopeTables, entryScopeRepeater, entryScopeRepeaters } from './entryScope'
 export { resolvedCellOverlay } from './sources/dataRowsCells'
 export { resolveLoopDirection } from './direction'
 export { loopSourceRegistry } from './registry'

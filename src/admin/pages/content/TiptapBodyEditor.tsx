@@ -22,20 +22,13 @@ import {
 } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
-import { StarterKit } from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Table } from '@tiptap/extension-table'
-import { TableRow } from '@tiptap/extension-table-row'
-import { TableHeader } from '@tiptap/extension-table-header'
-import { TableCell } from '@tiptap/extension-table-cell'
-import { TextAlign } from '@tiptap/extension-text-align'
 import {
   markdownToProseMirrorDoc,
   proseMirrorDocToMarkdown,
 } from '@core/markdown/markdownDocument'
-import { MediaNode, type MediaAttributes } from './nodes/MediaNode'
-import { TextPresetAttribute } from '@content/nodes/TextPresetAttribute'
-import { ContentLinkAttributes } from './nodes/ContentLinkAttributes'
+import type { MediaAttributes } from './nodes/MediaNode'
+import { bodyDocumentExtensions } from './bodyDocumentExtensions'
 import { MediaUploadPlaceholder } from './nodes/MediaUploadPlaceholder'
 import { useEditorMediaDrop } from './hooks/useEditorMediaDrop'
 import {
@@ -137,20 +130,7 @@ export function TiptapBodyEditor({
     immediatelyRender: false,
     editable: !readOnly,
     extensions: [
-      TextPresetAttribute,
-      ContentLinkAttributes,
-      StarterKit.configure({
-        heading: { levels: [2, 3, 4] },
-        // The link extension's "open on click" handler is helpful in
-        // read-only mode; in the editor we leave the default which
-        // doesn't auto-navigate so the user can click into a link to
-        // place the caret.
-        link: {
-          openOnClick: false,
-          autolink: true,
-          linkOnPaste: true,
-        },
-      }),
+      ...bodyDocumentExtensions(),
       Placeholder.configure({
         placeholder: ({ node }) => {
           if (node.type.name === 'heading') return 'Heading'
@@ -158,17 +138,6 @@ export function TiptapBodyEditor({
         },
         showOnlyCurrent: true,
       }),
-      Table.configure({ resizable: true }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      // Alignment is persisted by the shared Markdown bridge.
-      TextAlign.configure({
-        types: ['paragraph', 'heading'],
-        alignments: ['left', 'center', 'right', 'justify'],
-        defaultAlignment: null,
-      }),
-      MediaNode,
       // Paste/drop placeholder + its cancel button wiring. The cancel
       // handler comes from the same hook that registers the editorProps
       // paste/drop handlers, so the X button on a placeholder NodeView

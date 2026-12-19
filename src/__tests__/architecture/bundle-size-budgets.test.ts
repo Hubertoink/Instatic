@@ -126,7 +126,9 @@ const BUDGETS: ChunkBudget[] = [
     // Raised from 30 KB when site branches landed: the publish gate (disabled
     // with the inline reason on a branch), the version-history entry, and the
     // per-branch persistence hook are part of the shell by design (~+1 KB raw).
-    maxBytes: 32_000,
+    // The 1.0 shell includes Vite's preload map for the editor chunks.
+    // Splitting out the typography tools adds ~0.3 KB here and saves ~86 KB in the body.
+    maxBytes: 33_000,
     rationale:
       'site route shell (current ~31 KB raw / ~10 KB gzipped). Must not ' +
       'pull the visual editor body, DnD, canvas, first-party modules, or ' +
@@ -134,11 +136,11 @@ const BUDGETS: ChunkBudget[] = [
   },
   {
     prefix: 'AdminCanvasEditorBody-',
-    maxBytes: 780_000,
+    maxBytes: 755_000,
     rationale:
       'post-paint Site editor body (canvas + panels + modules + publisher). ' +
-      'Current ~724 KB raw / ~228 KB gzipped after moving Import HTML behind ' +
-      'its own open-state lazy boundary. This is still the main Site runtime ' +
+      'Current ~709 KB raw / ~235 KB gzipped with Import HTML and typography ' +
+      'loaded on demand. This is still the main Site runtime ' +
       'cost, but it must remain behind the shell lazy boundary.',
   },
   {

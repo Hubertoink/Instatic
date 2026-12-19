@@ -17,7 +17,7 @@ import { Alert } from '@ui/components/Alert'
 import { useAsyncResource } from '@admin/lib/useAsyncResource'
 import { useEditorStore } from '@site/store/store'
 import { loopSourceLabel, useLoopSourceMissing, useLoopSources } from '@site/hooks/useLoopSources'
-import { ENTRY_FIELD_FILTER_KEY, ENTRY_FIELD_SOURCE_ID, entryScopeTables, resolveLoopDirection } from '@core/loops'
+import { ENTRY_FIELD_FILTER_KEY, ENTRY_FIELD_SOURCE_ID, resolveLoopDirection } from '@core/loops'
 import {
   CELL_ORDER_PREFIX,
   isCellComparableField,
@@ -28,8 +28,9 @@ import type { LoopEntitySource } from '@core/loops/types'
 import type { DataRow, DataTableListItem } from '@core/data/schemas'
 import type { PropertyControl, PropertySchema } from '@core/module-engine'
 import { listCmsDataRows, listCmsDataTables } from '@core/persistence/cmsData'
-import { type Page } from '@core/page-tree'
+import type { Page } from '@core/page-tree'
 import { PropertyControlRenderer } from '@site/property-controls/PropertyControlRenderer'
+import { entryCollectionFieldOptions } from './loopEntryFieldOptions'
 import { CUSTOM_HTML_TAG_VALUE } from '@core/htmlAttributes'
 import { customHtmlTagControl, htmlTagControl } from '@modules/base/utils/htmlTag'
 
@@ -359,33 +360,4 @@ export function LoopPropertiesView({ nodeId, props, activePage }: LoopProperties
       ) : null}
     </>
   )
-}
-
-function entryCollectionFieldOptions(
-  activePage: Page | null,
-  nodeId: string,
-  tables: DataTableListItem[],
-): Array<{ label: string; value: string }> {
-  if (!activePage) return []
-
-  const contextTables = entryScopeTables(activePage, nodeId, tables)
-
-  const showTableName = contextTables.length > 1
-  const seen = new Set<string>()
-  const options: Array<{ label: string; value: string }> = []
-  for (const table of contextTables) {
-    for (const field of table.fields) {
-      const isCollection =
-        field.type === 'repeater' ||
-        field.type === 'multiSelect' ||
-        ((field.type === 'media' || field.type === 'relation') && field.allowMultiple === true)
-      if (!isCollection || seen.has(field.id)) continue
-      seen.add(field.id)
-      options.push({
-        label: showTableName ? `${table.name} → ${field.label}` : field.label,
-        value: field.id,
-      })
-    }
-  }
-  return options
 }

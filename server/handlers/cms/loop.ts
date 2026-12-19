@@ -40,6 +40,7 @@ import { composedRouteForPath } from '../../publish/composedRoute'
 import { buildPageFrame, buildRouteFrame, buildSiteFrame } from '@core/templates/contextFrames'
 import { collectLoopNodes, prefetchLoopData, readLoopProps } from '../../publish/loopPrefetch'
 import { sourceRequestFor, subtreeHasPerVisitorSource, visitorRequestScope } from '../../publish/loopSourceRequest'
+import { prefetchMediaAssets } from '../../publish/mediaPrefetch'
 import { getPublishedLoopIndexForVersion } from '../../publish/publishedSnapshotCache'
 import { getPublishVersion } from '../../publish/publishState'
 import { LOOP_RUNTIME_JS, LOOP_RUNTIME_VERSION } from '../../publish/loopRuntime'
@@ -214,16 +215,28 @@ export async function handleLoopRequest(
   if (variants.length === 0) {
     return jsonResponse({ html: '', hasMore, pageNumber }, headers)
   }
+  // Media assets for the appended items, collected the way the publish-time
+  // render collected them for page 1: from the loop body's props, from the
+  // entry the route is rendering (a body can bind to `parentEntry`), and from
+  // the items themselves. Image modules keep their srcset, alt text and
+  // intrinsic size on every later page.
+  const entryStack = composed?.entryStack ?? []
+  const mediaAssets = await prefetchMediaAssets(containingPage, site, registry, ctx.db, {
+    templateContext: { entryStack },
+    loopData,
+    rootNodeId: loopId,
+  })
   const baseConfig: RenderConfig = {
     page: containingPage,
     site,
     registry,
     breakpointId: undefined,
     templateContext: {
-      entryStack: composed?.entryStack ?? [], page: buildPageFrame(containingPage), site: buildSiteFrame(site), route,
+      entryStack, page: buildPageFrame(containingPage), site: buildSiteFrame(site), route,
       ...(forVisitor ? { member: memberFrameFor(who, appRequest) } : {}),
     },
     loopData,
+    mediaAssets,
   }
   const acc: RenderAccumulators = {
     cssMap: new Map(),

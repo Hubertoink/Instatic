@@ -95,6 +95,7 @@ export async function applyPublishedHtmlPipeline(
     siteId: rendered.siteId,
     pageId: rendered.pageId,
     slug: rendered.slug,
+    path: rendered.path,
   }, recipients)
   await hookBus.emit('publish.after', event, recipients)
   return stampContentVersion(filtered, rendered.contentVersion)

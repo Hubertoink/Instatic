@@ -20,7 +20,7 @@
  */
 
 import { MAIN_BRANCH_ID, physicalId } from '@core/branches'
-import type { ClosedContent, LoopEntitySource, LoopFetchResult, LoopItem, LoopSourceDb } from '@core/loops/types'
+import type { SourceFetchContext, LoopEntitySource, LoopFetchResult, LoopItem, LoopSourceDb } from '@core/loops/types'
 import { cellFilterSql, cellOrderSql, parseCellFilter, parseCellOrder, type CellFilter } from '../cellFilter'
 import { normalizeDataTableFields } from '@core/data/fields'
 import { POST_TYPE_FIELD_PINNED } from '@core/data/schemas'
@@ -434,14 +434,28 @@ function withoutAccessRule(item: LoopItem): LoopItem {
   return { ...item, fields }
 }
 
+export type LoopRowAccess = Pick<SourceFetchContext, 'branchId' | 'drafts' | 'closed' | 'openTableIds' | 'publicTableIds'>
+
 /** Both ordinary lists and relation loops render only the rows visible to this audience. */
 export async function fetchVisibleDataRowItems(
   db: LoopSourceDb,
   logicalTableId: string,
-  closed: ClosedContent | undefined,
-  query: Parameters<typeof fetchPublishedDataRowItems>[1],
+  access: LoopRowAccess,
+  options: Omit<Parameters<typeof fetchPublishedDataRowItems>[1], 'tableId' | 'drafts'>,
 ): Promise<LoopFetchResult> {
-  if (closed?.tableIds.has(logicalTableId)) return { items: [], totalItems: 0 }
+  const { closed, openTableIds, publicTableIds, branchId = MAIN_BRANCH_ID } = access
+  // Only logical identifiers may cross this boundary. A physical id could
+  // otherwise address another branch directly, bypassing its access rules.
+  if (!logicalTableId || logicalTableId.includes(':') || closed?.tableIds.has(logicalTableId)) {
+    return { items: [], totalItems: 0 }
+  }
+  const asVisitor = openTableIds !== undefined && !openTableIds.has(logicalTableId)
+  if (asVisitor && !publicTableIds?.has(logicalTableId)) return { items: [], totalItems: 0 }
+  const query = {
+    ...options,
+    tableId: physicalId(asVisitor ? MAIN_BRANCH_ID : branchId, logicalTableId),
+    drafts: !asVisitor && (access.drafts ?? branchId !== MAIN_BRANCH_ID),
+  }
   // Rows of the Pages table are pages, and each has its own access rule.
   // Leave out the ones this visitor may not open. A site has few pages, so
   // the whole list is read, filtered, then sliced: the total and the page
@@ -538,14 +552,13 @@ export const DataRowsSource: LoopEntitySource = {
     // The loop stores the table's logical id; the SQL below addresses the
     // physical table row of the branch being rendered.
     const logicalTableId = typeof ctx.filters.tableId === 'string' ? ctx.filters.tableId : ''
-    const query = {
-      tableId: logicalTableId ? physicalId(ctx.branchId ?? MAIN_BRANCH_ID, logicalTableId) : '',
-      drafts: ctx.drafts ?? (ctx.branchId ?? MAIN_BRANCH_ID) !== MAIN_BRANCH_ID,
+    return fetchVisibleDataRowItems(ctx.db, logicalTableId, ctx, {
+      limit: ctx.limit,
+      offset: ctx.offset,
       orderBy: ctx.orderBy,
       direction: ctx.direction,
       cellFilter: parseCellFilter(ctx.filters),
       pinnedFirst: ctx.filters.pinnedFirst === true,
-    }
-    return fetchVisibleDataRowItems(ctx.db, logicalTableId, ctx.closed, { ...query, limit: ctx.limit, offset: ctx.offset })
+    })
   },
 }

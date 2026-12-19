@@ -16,7 +16,6 @@ import { CMS_SITE_BUNDLE_IMPORTED_EVENT } from '@admin/state/adminEvents'
 import { useAdminUi } from '@admin/state/adminUi'
 import { useWorkspaceLayout } from '@admin/state/workspaceLayout'
 import {
-  canAccessDataRows,
   canCreateContent,
   canEditAnyContent,
   canExportData,
@@ -24,6 +23,7 @@ import {
   canManageDataTables,
   canManageTable,
   canPublishContentEntry,
+  canReadDataTables,
 } from '@admin/access'
 import type { DataRow, DataRowCells, DataRowStatus } from '@core/data/schemas'
 import { pushToast } from '@ui/components/Toast'
@@ -63,7 +63,8 @@ export function DataPage() {
   const canDeleteRows = canEditRows
   const canExport = canExportData(permissionUser)
   const canImport = canImportData(permissionUser)
-  const canLoadRows = canAccessDataRows(permissionUser)
+  // Reading a table's rows comes with the right to open the table.
+  const canLoadRows = canReadDataTables(permissionUser)
 
   const workspace = useDataWorkspace({ shouldLoadRows: canLoadRows })
   const setRightPanel = useWorkspaceLayout((s) => s.setRightPanel)
